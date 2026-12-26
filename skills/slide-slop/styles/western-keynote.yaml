@@ -1,0 +1,17 @@
+style_id: western-keynote
+owner: M4
+display_name: "Western Keynote / Pitch (Apple / Zen / 10-20-30)"
+title_kind: hero_phrase
+font_family: "Arial"
+min_font_pt: 30
+max_words_per_slide: 25
+require_citation: false
+require_appendix: false
+require_speaker_notes: true
+high_contrast: true
+palette:
+  background: "#0B0D10"
+  text: "#FFFFFF"
+  accent: "#38BDF8"
+  muted: "#9CA3AF"
+forbidden: ["gradient", "glow", "emoji", "paragraphs"]

@@ -1,0 +1,22 @@
+[
+  { "id": "R01", "input": { "output_type": "slide", "mode": "GUARD", "language": "ja", "style_hint": "お客様向け 稟議資料 Ho-Ren-So" }, "expected_status": "ROUTED", "expected_style": "jp-corporate" },
+  { "id": "R02", "input": { "output_type": "slide", "mode": "FIX",   "language": "vi", "style_hint": "slide khách hàng Nhật có bảng biểu và phụ lục rủi ro" }, "expected_status": "ROUTED", "expected_style": "jp-corporate" },
+  { "id": "R03", "input": { "output_type": "slide", "mode": "GUARD", "language": "vi", "style_hint": "báo cáo tiến độ cho SIer Nhật" }, "expected_status": "ROUTED", "expected_style": "jp-corporate" },
+
+  { "id": "R04", "input": { "output_type": "slide", "mode": "GUARD", "language": "vi", "style_hint": "bảo vệ đồ án có công thức LaTeX thực nghiệm" }, "expected_status": "ROUTED", "expected_style": "academic-defense" },
+  { "id": "R05", "input": { "output_type": "slide", "mode": "FIX",   "language": "en", "style_hint": "academic conference seminar presentation with Beamer style" }, "expected_status": "ROUTED", "expected_style": "academic-defense" },
+  { "id": "R06", "input": { "output_type": "slide", "mode": "GUARD", "language": "vi", "style_hint": "slide khóa luận tốt nghiệp" }, "expected_status": "ROUTED", "expected_style": "academic-defense" },
+
+  { "id": "R07", "input": { "output_type": "slide", "mode": "GUARD", "language": "en", "style_hint": "McKinsey style consulting deck with action title and MECE" }, "expected_status": "ROUTED", "expected_style": "consulting-mbb" },
+  { "id": "R08", "input": { "output_type": "slide", "mode": "FIX",   "language": "vi", "style_hint": "báo cáo sếp C-level để ra quyết định chiến lược, dạng read-deck" }, "expected_status": "ROUTED", "expected_style": "consulting-mbb" },
+  { "id": "R09", "input": { "output_type": "slide", "mode": "GUARD", "language": "en", "style_hint": "BCG strategy deck for executive decision" }, "expected_status": "ROUTED", "expected_style": "consulting-mbb" },
+
+  { "id": "R10", "input": { "output_type": "slide", "mode": "GUARD", "language": "en", "style_hint": "Apple keynote pitch for product launch, minimal 10/20/30" }, "expected_status": "ROUTED", "expected_style": "western-keynote" },
+  { "id": "R11", "input": { "output_type": "slide", "mode": "FIX",   "language": "vi", "style_hint": "demo sân khấu tối giản ít chữ, gọi vốn" }, "expected_status": "ROUTED", "expected_style": "western-keynote" },
+  { "id": "R12", "input": { "output_type": "slide", "mode": "GUARD", "language": "en", "style_hint": "TED style keynote presentation" }, "expected_status": "ROUTED", "expected_style": "western-keynote" },
+
+  { "id": "A01", "input": { "output_type": "slide", "mode": "GUARD", "language": "vi", "style_hint": "làm giúp slide thuyết trình dự án" }, "expected_status": "DISAMBIGUATE", "expected_style": null },
+  { "id": "A02", "input": { "output_type": "slide", "mode": "FIX",   "language": "vi", "style_hint": "sửa slide cho đẹp và gọn hơn" }, "expected_status": "DISAMBIGUATE", "expected_style": null },
+  { "id": "A03", "input": { "output_type": "slide", "mode": "GUARD", "language": "en", "style_hint": "prepare slides for Friday meeting" }, "expected_status": "DISAMBIGUATE", "expected_style": null },
+  { "id": "A04", "input": { "output_type": "slide", "mode": "GUARD", "language": "vi", "style_hint": "" }, "expected_status": "DISAMBIGUATE", "expected_style": null }
+]

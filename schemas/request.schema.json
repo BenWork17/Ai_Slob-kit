@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "anti-slop-kit Request",
+  "type": "object",
+  "required": ["mode", "output_type"],
+  "properties": {
+    "request_id": { "type": "string" },
+    "mode": { "type": "string", "enum": ["GUARD", "FIX"] },
+    "output_type": { "type": "string", "enum": ["slide", "report", "text", "code", "frontend", "auto"] },
+    "output_format": { "type": "string", "enum": ["pptx", "html", "both", "md", "txt", "code"], "default": "pptx" },
+    "language": { "type": "string", "enum": ["vi", "en", "ja", "multi"], "default": "vi" },
+    "style_id": { "type": "string", "default": "auto" },
+    "style_hint": { "type": "string", "default": "" },
+    "audience": { "type": "string", "default": "" },
+    "brief": { "type": "string" },
+    "target_path": { "type": "string" },
+    "evidence_dir": { "type": "string" },
+    "protected_rules": {
+      "type": "object",
+      "properties": {
+        "preserve_numbers": { "type": "boolean", "default": true },
+        "preserve_dates": { "type": "boolean", "default": true },
+        "preserve_urls_and_paths": { "type": "boolean", "default": true },
+        "preserve_negations": { "type": "boolean", "default": true },
+        "preserve_code_logic": { "type": "boolean", "default": true }
+      }
+    }
+  },
+  "additionalProperties": true
+}

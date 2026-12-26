@@ -1,0 +1,25 @@
+version: "0.1"
+banned_phrases:
+  vi:
+    - "trong bối cảnh kỷ nguyên số"
+    - "trong bối cảnh hiện nay"
+    - "đóng vai trò vô cùng then chốt"
+    - "đóng vai trò then chốt"
+    - "không chỉ .* mà còn"
+    - "hy vọng email này tìm thấy"
+  en:
+    - "delve into"
+    - "tapestry"
+    - "in today's fast-paced world"
+    - "game-changing"
+    - "groundbreaking"
+    - "seamlessly leverages"
+  ja:
+    - "急速に変化する現代"
+    - "画期的なソリューション"
+    - "シームレスに統合"
+
+max_emoji_per_slide: 0
+ban_purple_gradients: true
+ban_raw_latex: true
+require_source_for_metrics: true

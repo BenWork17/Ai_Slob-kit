@@ -1,0 +1,9 @@
+# Code owners for shared core & governance files
+/schemas/        @HuyDinhdmm
+/contracts/      @HuyDinhdmm
+/core/           @HuyDinhdmm
+/kit-factory/    @HuyDinhdmm
+/skills/anti-slop/     @HuyDinhdmm
+/skills/style-router/  @HuyDinhdmm
+/.github/        @HuyDinhdmm
+/.claude-plugin/ @HuyDinhdmm

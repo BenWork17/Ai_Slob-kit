@@ -1,0 +1,19 @@
+style_id: consulting-mbb
+owner: M3
+display_name: "Consulting Strategy (McKinsey / BCG / Bain)"
+title_kind: action_title
+font_family: "Calibri"
+min_font_pt: 10
+max_words_per_slide: 80
+require_flip_test: true
+require_mece_structure: true
+require_citation: true
+require_appendix: false
+require_speaker_notes: false
+palette:
+  background: "#FFFFFF"
+  text: "#111827"
+  accent: "#003B5C"
+  muted: "#6B7280"
+max_seconds_per_slide: 60
+forbidden: ["gradient", "glow", "emoji", "clip_art", "3d_shapes"]

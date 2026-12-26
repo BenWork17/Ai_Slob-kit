@@ -1,0 +1,29 @@
+# Runtime artifacts (spec-kit pattern: keep generated outputs out of Git)
+.anti-slop/
+output/
+demo_backup/
+*.bak
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Env / Secrets
+.env
+.env.*
+!.env.example
+
+# Generated eval artifacts (keep fixture_slop_slide.pptx committed)
+evals/**/generated/
+evals/**/*.tmp.pptx
+evals/**/*.png

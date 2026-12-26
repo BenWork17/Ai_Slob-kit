@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anti-Slop Kit — Mẫu Trực Quan Trước / Sau (Tất Cả Output)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F4EE;
+      --surface: #FFFFFF;
+      --surface-muted: #EFECE3;
+      --ink: #171A1F;
+      --ink-2: #4A515C;
+      --ink-3: #6C7480;
+      --border: #DDD8CC;
+      --border-strong: #C5BEB0;
+      --accent: #0E5A54;
+      --accent-soft: #E6F2F0;
+      --pass: #176A45;
+      --pass-soft: #E6F4EC;
+      --bad: #B33A2B;
+      --bad-soft: #FCECE9;
+      --warn: #9A5B0A;
+      --warn-soft: #FCF3E3;
+      --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      --radius: 8px;
+      --radius-sm: 5px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout Shell */
+    .page {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    /* Masthead — Anti-Slop Editorial Style (no gradient, no glow) */
+    .masthead {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: end;
+      padding-bottom: 22px;
+      border-bottom: 2px solid var(--ink);
+    }
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .kicker::before {
+      content: "";
+      width: 18px;
+      height: 2px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3.2vw, 34px);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 10px 0 0;
+      color: var(--ink-2);
+      max-width: 68ch;
+      font-size: 14.5px;
+    }
+
+    /* Scoreboard in Masthead */
+    .scorebox {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-width: 280px;
+    }
+    .score-col { display: flex; flex-direction: column; }
+    .score-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-3);
+    }
+    .score-num {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+    .score-num.bad { color: var(--bad); }
+    .score-num.pass { color: var(--pass); }
+    .score-arrow {
+      color: var(--ink-3);
+      font-family: var(--font-mono);
+      font-size: 16px;
+    }
+    .score-delta {
+      margin-left: auto;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--pass-soft);
+      color: var(--pass);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Control Toolbar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(246, 244, 238, 0.96);
+      backdrop-filter: blur(4px);
+      border-bottom: 1px solid var(--border);
+      margin: 0 -20px 24px;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .tab-btn:hover { border-color: var(--ink); color: var(--ink); }
+    .tab-btn.active {
+      background: var(--ink);
+      color: #FFFFFF;
+      border-color: var(--ink);
+    }
+    .tab-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--surface-muted);
+      color: var(--ink-2);
+    }
+    .tab-btn.active .tab-badge {
+      background: rgba(255,255,255,0.18);
+      color: #FFFFFF;
+    }
+
+    .view-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .view-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 6px 10px;
+      cursor: pointer;
+      border-right: 1px solid var(--border);
+    }
+    .view-btn:last-child { border-right: 0; }
+    .view-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    /* Section Header */
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.015em;
+    }
+    .section-head p {
+      margin: 4px 0 0;
+      color: var(--ink-2);
+      font-size: 13.5px;
+    }
+    .io-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .io-chip {
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+    }
+    .io-chip strong { color: var(--ink); font-weight: 600; }
+
+    /* Compare Grid */
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .compare.mode-slop { grid-template-columns: 1fr; }
+    .compare.mode-slop .col-clean { display: none; }
+    .compare.mode-clean { grid-template-columns: 1fr; }
+    .compare.mode-clean .col-slop { display: none; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-head {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .col-slop .card-head {
+      background: var(--bad-soft);
+      color: var(--bad);
+      border-bottom-color: #EBC6BF;
+    }
+    .col-clean .card-head {
+      background: var(--pass-soft);
+      color: var(--pass);
+      border-bottom-color: #C3E0D1;
+    }
+    .score-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.85);
+      border: 1px solid currentColor;
+    }
+    .card-body {
+      padding: 16px;
+      flex: 1;
+    }
+
+    /* Audit Table (Deterministic Findings) */
+    .audit-box {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .audit-head {
+      padding: 10px 14px;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: 0; }
+    th {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-3);
+      background: #FAF9F5;
+      font-weight: 600;
+    }
+    code, .mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .tag-crit { background: var(--bad-soft); color: var(--bad); border: 1px solid #EBC6BF; }
+    .tag-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid #EAD2AA; }
+    .tag-pass { background: var(--pass-soft); color: var(--pass); border: 1px solid #C3E0D1; }
+    .tag-info { background: var(--accent-soft); color: var(--accent); border: 1px solid #BFD9D6; }
+
+    /* =======================================================
+       TAB 1: FRONTEND / UI (Intentionally Slop vs Clean)
+       ======================================================= */
+    .slop-ui-frame {
+      background: #0F172A;
+      color: #E2E8F0;
+      border-radius: 10px;
+      padding: 14px;
+      font-family: system-ui, sans-serif;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+    .slop-ui-hero {
+      background: linear-gradient(135deg, #7C3AED, #EC4899, #3B82F6);
+      padding: 14px;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 0 24px rgba(124, 58, 237, 0.55);
+      margin-bottom: 12px;
+    }
+    .slop-ui-hero h4 { margin: 0 0 4px; font-size: 16px; color: #fff; }
+    .slop-ui-hero p { margin: 0 0 8px; font-size: 11.5px; color: #F1F5F9; }
+    .slop-btn-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .slop-btn-1 { background: #F59E0B; color: #111; border: 0; border-radius: 99px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
+    .slop-btn-2 { background: #10B981; color: #fff; border: 0; border-radius: 4px; padding: 4px 10px; font-size: 11px; }
+    .slop-btn-3 { background: #EF4444; color: #fff; border: 0; border-radius: 14px; padding: 4px 10px; font-size: 11px; }
+    .slop-ui-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .slop-ui-card {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(168, 85, 247, 0.5);
+      border-radius: 14px;
+      padding: 8px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(236, 72, 153, 0.25);
+    }
+    .slop-ui-card .n { font-size: 16px; font-weight: 800; color: #F472B6; }
+    .slop-ui-card .l { font-size: 10px; color: #CBD5E1; }
+    .slop-ui-note {
+      background: rgba(59, 130, 246, 0.16);
+      border-left: 3px solid #60A5FA;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      color: #BFDBFE;
+      margin-bottom: 8px;
+      border-radius: 4px;
+    }
+    .slop-mini-table {
+      width: 100%;
+      font-size: 10.5px;
+      border-collapse: collapse;
+      min-width: 440px; /* intentional mobile overflow */
+    }
+    .slop-mini-table td, .slop-mini-table th {
+      padding: 4px 6px;
+      border-bottom: 1px solid #334155;
+      color: #CBD5E1;
+      background: transparent;
+    }
+    .slop-scroll-bad {
+      overflow-x: auto;
+      border: 1px dashed #F87171;
+      border-radius: 6px;
+      padding: 4px;
+    }
+
+    /* Clean UI Mockup */
+    .clean-ui-frame {
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .clean-ui-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .clean-ui-title { font-size: 15px; font-weight: 700; color: var(--ink); }
+    .clean-ui-actions { display: flex; gap: 6px; align-items: center; }
+    .ui-state-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .ui-state-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .clean-ui-primary {
+      background: var(--ink);
+      color: #fff;
+      border: 0;
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .clean-ui-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .clean-kpi {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #FAF9F6;
+    }
+    .clean-kpi .l { font-size: 11px; color: var(--ink-3); }
+    .clean-kpi .n { font-family: var(--font-mono); font-size: 17px; font-weight: 600; color: var(--ink); margin-top: 2px; }
+    .clean-ui-table td, .clean-ui-table th {
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .clean-pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+    .pg-btns { display: flex; gap: 4px; }
+    .pg-btn {
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .pg-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .ui-empty-box {
+      padding: 22px 12px;
+      text-align: center;
+      border: 1px dashed var(--border-strong);
+      border-radius: 6px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      background: #FAF9F6;
+    }
+
+    /* =======================================================
+       TAB 2: SLIDE (Wall of text vs Editorial slide)
+       ======================================================= */
+    .slide-canvas {
+      aspect-ratio: 16 / 10;
+      border-radius: 6px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .slide-slop {
+      background: linear-gradient(155deg, #F8FAFC 0%, #EDE9FE 100%);
+      border: 1px solid #C4B5FD;
+      position: relative;
+    }
+    .slide-slop::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; right: 0; height: 6px;
+      background: linear-gradient(90deg, #7C3AED, #EC4899, #3B82F6);
+    }
+    .slide-slop h4 { margin: 4px 0 6px; font-size: 14px; color: #4C1D95; }
+    .slide-slop ul { margin: 0; padding-left: 16px; font-size: 9.8px; line-height: 1.38; color: #334155; }
+    .slide-slop li { margin-bottom: 3px; }
+    .slide-raw-math {
+      margin-top: 6px;
+      padding: 4px 6px;
+      background: #FEE2E2;
+      color: #991B1B;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      border-radius: 3px;
+    }
+    .slide-clean {
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-top: 4px solid var(--accent);
+    }
+    .slide-crumb {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+    }
+    .slide-clean h4 {
+      margin: 6px 0 4px;
+      font-size: 18px;
+      line-height: 1.22;
+      letter-spacing: -0.015em;
+    }
+    .slide-clean-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 12px;
+      align-items: center;
+      margin: 8px 0;
+    }
+    .math-rendered {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 10px;
+      background: #FAF9F6;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-family: "Times New Roman", Georgia, serif;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.05;
+      font-size: 11px;
+      padding: 0 2px;
+    }
+    .frac .num { border-bottom: 1px solid var(--ink); padding: 0 3px; }
+    .slide-big-metric {
+      border-left: 3px solid var(--accent);
+      padding-left: 10px;
+    }
+    .slide-big-metric .v { font-family: var(--font-mono); font-size: 26px; font-weight: 600; color: var(--ink); line-height: 1.1; }
+    .slide-big-metric .c { font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+    .slide-foot {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--ink-3);
+      border-top: 1px solid var(--border);
+      padding-top: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .notes-toggle {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #FAF9F6;
+      padding: 8px 12px;
+      font-size: 12.5px;
+    }
+    .notes-toggle summary {
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* =======================================================
+       TAB 3: REPORT & CHART
+       ======================================================= */
+    .report-excerpt {
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .report-excerpt h4 { margin: 0 0 6px; font-size: 14.5px; }
+    .hl-bad {
+      background: #FCE0DC;
+      color: #8F2519;
+      padding: 0 3px;
+      border-radius: 2px;
+      text-decoration: line-through;
+      text-decoration-color: rgba(179,58,43,0.6);
+    }
+    .hl-warn {
+      background: #FCEBC9;
+      color: #7D4806;
+      padding: 0 3px;
+      border-radius: 2px;
+    }
+    .hl-good {
+      background: #E0F2E8;
+      color: #145638;
+      padding: 0 3px;
+      border-radius: 2px;
+      font-weight: 500;
+    }
+    .chart-box {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      background: #FAF9F6;
+    }
+    .runbook-mini {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: #FAF9F6;
+      font-size: 12px;
+    }
+    .runbook-mini pre {
+      margin: 6px 0 0;
+      padding: 8px;
+      background: #1B1F24;
+      color: #E6EDF3;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      overflow-x: auto;
+    }
+
+    /* =======================================================
+       TAB 4: TEXT (Sub-tabs: README / Email VN / VN-JP)
+       ======================================================= */
+    .subtabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .subtab-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 12.5px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .subtab-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .text-case { display: none; }
+    .text-case.active { display: block; }
+    .prose-box {
+      font-size: 13.5px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+    }
+
+    /* =======================================================
+       TAB 5: CODE & PR
+       ======================================================= */
+    pre.code-block {
+      margin: 0;
+      padding: 12px;
+      border-radius: 6px;
+      background: #1A1E24;
+      color: #E6EAF0;
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+    .c-bad { color: #FCA5A5; }
+    .c-dim { color: #94A3B8; }
+    .c-ok { color: #86EFAC; }
+    .pr-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #FAF9F6;
+      font-size: 12.5px;
+    }
+
+    /* =======================================================
+       TAB 6: NESTED ARCHITECTURE & EVALS
+       ======================================================= */
+    .nest-outer {
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      padding: 16px;
+      background: var(--surface);
+    }
+    .nest-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .nest-top-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .nest-box {
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 12px;
+      background: #FAF9F6;
+    }
+    .nest-box.core {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .nest-box h4 {
+      margin: 0 0 6px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+    .nest-box ul {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .nest-modules {
+      border: 1.5px dashed var(--accent);
+      border-radius: 8px;
+      padding: 12px;
+      background: #FFFFFF;
+    }
+    .mod-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .mod-item {
+      border: 1px solid var(--border-strong);
+      border-top: 3px solid var(--ink);
+      border-radius: 6px;
+      padding: 10px;
+      background: #FAF9F6;
+      font-size: 12px;
+    }
+    .mod-item .m-name { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; margin-bottom: 4px; color: var(--ink); }
+    .mod-item .m-uses { font-family: var(--font-mono); font-size: 10.5px; color: var(--accent); margin-top: 6px; }
+
+    /* Bar chart */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 150px 1fr 90px;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .bar-track {
+      height: 16px;
+      background: var(--surface-muted);
+      border-radius: 3px;
+      position: relative;
+      overflow: hidden;
+    }
+    .bar-before {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      background: #D98A7E;
+    }
+    .bar-after {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      background: var(--accent);
+      opacity: 0.92;
+      height: 8px;
+      top: 4px;
+      border-radius: 2px;
+    }
+
+    /* Interactive Approval Simulation Bar */
+    .sim-bar {
+      margin-top: 18px;
+      padding: 12px 16px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: var(--radius);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .sim-bar .txt { font-size: 13px; color: var(--ink); }
+    .btn-accent {
+      appearance: none;
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+    .btn-accent:hover { opacity: 0.92; }
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: #fff;
+      color: var(--accent);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-strong);
+      font-size: 12px;
+      color: var(--ink-3);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Two-Mode Strip (GUARD + FIX) */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .mode-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-top: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    .mode-card.fix-mode { border-top-color: var(--ink); }
+    .mode-card .m-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .mode-card.fix-mode .m-tag { color: var(--ink); }
+    .mode-card h3 { margin: 0 0 6px; font-size: 14.5px; }
+    .mode-card p { margin: 0; font-size: 12.8px; color: var(--ink-2); line-height: 1.5; }
+    .mode-steps {
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      background: var(--surface-muted);
+      padding: 5px 8px;
+      border-radius: 4px;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .masthead { grid-template-columns: 1fr; }
+      .compare { grid-template-columns: 1fr; }
+      .mode-grid { grid-template-columns: 1fr; }
+      .nest-top-grid { grid-template-columns: 1fr; }
+      .mod-grid { grid-template-columns: 1fr 1fr; }
+      .slide-clean-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .clean-ui-kpis, .slop-ui-kpis { grid-template-columns: 1fr; }
+      .mod-grid { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 110px 1fr 78px; gap: 8px; }
+      .scorebox { min-width: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- MASTHEAD -->
+    <header class="masthead">
+      <div>
+        <div class="kicker">Ví dụ trực quan · Anti-Slop Kit v0.2 Spec (GUARD + FIX)</div>
+        <h1>Bộ Kit Chống &amp; Sửa AI Slop — Đủ Tất Cả Output</h1>
+        <p class="subtitle">
+          Phạm vi kép: <strong>(1) Chống từ đầu (<code>GUARD</code>)</strong> bằng hợp đồng thiết kế/văn phong trước khi AI sinh, và
+          <strong>(2) Sửa đồ đã có sẵn (<code>FIX</code>)</strong> bằng quét lỗi + duyệt sửa + bảo toàn dữ kiện thật trên cả 5 loại output:
+          <em>Frontend · Slide · Báo cáo &amp; Biểu đồ · File Text (VN/JP) · Code &amp; PR</em>.
+        </p>
+      </div>
+      <div class="scorebox" aria-label="Điểm Slop Score trung bình">
+        <div class="score-col">
+          <span class="score-label">Trước</span>
+          <span class="score-num bad" id="globalBefore">34</span>
+        </div>
+        <div class="score-arrow">-&gt;</div>
+        <div class="score-col">
+          <span class="score-label">Sau (Live)</span>
+          <span class="score-num pass" id="globalAfter">94</span>
+        </div>
+        <div class="score-delta" id="globalDelta">+60 điểm</div>
+      </div>
+    </header>
+
+    <!-- STICKY TOOLBAR -->
+    <nav class="toolbar" aria-label="Chọn module output">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="slide" role="tab" aria-selected="true">
+          1. Slide <span class="tab-badge">S1 · 36 -&gt; 94</span>
+        </button>
+        <button class="tab-btn" data-tab="report" role="tab" aria-selected="false">
+          2. Báo cáo &amp; Chart <span class="tab-badge">S2 · 31 -&gt; 95</span>
+        </button>
+        <button class="tab-btn" data-tab="text" role="tab" aria-selected="false">
+          3. File Text <span class="tab-badge">S3 · 35 -&gt; 92</span>
+        </button>
+        <button class="tab-btn" data-tab="code" role="tab" aria-selected="false">
+          4. Code &amp; PR <span class="tab-badge">S4 · 40 -&gt; 93</span>
+        </button>
+        <button class="tab-btn" data-tab="frontend" role="tab" aria-selected="false">
+          5. Code FE / UI <span class="tab-badge">S5 · 28 -&gt; 96</span>
+        </button>
+        <button class="tab-btn" data-tab="arch" role="tab" aria-selected="false">
+          6. Router, Kiến trúc &amp; Eval
+        </button>
+      </div>
+      <div class="view-toggle" role="group" aria-label="Chế độ xem so sánh">
+        <button class="view-btn active" data-view="both">Song song</button>
+        <button class="view-btn" data-view="slop">Chỉ Slop</button>
+        <button class="view-btn" data-view="clean">Chỉ Sạch</button>
+      </div>
+    </nav>
+
+    <!-- =====================================================
+         TAB 1: FRONTEND / UI
+         ===================================================== -->
+    <section class="panel" id="panel-frontend">
+      <div class="section-head">
+        <div>
+          <h2>Output 5 — Code FE / UI (<code>05-frontend-slop</code> · Demo Tuần 5)</h2>
+          <p>Áp dụng <code>design-contract.json</code> + kiểm tra tĩnh CSS/JSX + đủ 3 trạng thái UX + phân trang &amp; responsive mobile.</p>
+        </div>
+        <div class="io-strip">
+          <span class="io-chip"><strong>Input:</strong> src/pages/Orders.tsx + design-contract.json</span>
+          <span class="io-chip"><strong>Output:</strong> UI sạch + ui_slop_report.json + ảnh viewport</span>
+        </div>
+      </div>
+
+      <div class="compare">
+        <!-- SLOP UI -->
+        <div class="card col-slop">
+          <div class="card-head">
+            <span>TRƯỚC — Prompt thường ("làm dashboard đơn hàng đẹp")</span>
+            <span class="score-pill">Slop Score: 28/100</span>
+          </div>
+          <div class="card-body">
+            <div class="slop-ui-frame">
+              <div class="slop-ui-hero">
+                <h4>🚀✨ Siêu Dashboard Đơn Hàng Thông Minh AI 2.0 🔥</h4>
+                <p>Tối ưu hóa toàn diện hành trình trải nghiệm khách hàng đột phá</p>
+                <div class="slop-btn-row">
+                  <button class="slop-btn-1" type="button">Xuất CSV</button>
+                  <button class="slop-btn-2" type="button">+ Tạo mới</button>
+                  <button class="slop-btn-3" type="button">Bộ lọc AI</button>
+                </div>
+              </div>
+              <div class="slop-ui-note">
+                ℹ️ Lưu ý từ AI: Bảng bên dưới hiển thị tất cả đơn hàng để bạn dễ dàng theo dõi và quản lý một cách hiệu quả nhất!
+              </div>
+              <div class="slop-ui-kpis">
+                <div class="slop-ui-card"><div class="n">1,284</div><div class="l">Đơn hàng</div></div>
+                <div class="slop-ui-card"><div class="n">88.7%</div><div class="l">Giao đúng hạn</div></div>
+                <div class="slop-ui-card"><div class="n">42</div><div class="l">Chờ xử lý</div></div>
+              </div>
+              <div class="slop-scroll-bad">
+                <table class="slop-mini-table">
+                  <thead>
+                    <tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Trạng thái</th><th>Ghi chú AI</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>#1041</td><td>Nguyễn An</td><td>24/12</td><td>1.250.000đ</td><td>Hoàn tất</td><td>Tốt</td></tr>
+                    <tr><td>#1042</td><td>Trần Bình</td><td>24/12</td><td>890.000đ</td><td>Chờ duyệt</td><td>Theo dõi</td></tr>
+                    <tr><td>#1043</td><td>Lê Chi</td><td>25/12</td><td>2.100.000đ</td><td>Hoàn tất</td><td>Tốt</td></tr>
+                    <tr><td>#1044</td><td>Phạm Dũng</td><td>25/12</td><td>450.000đ</td><td>Hủy</td><td>Cần xem</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div style="margin-top:6px;font-size:10px;color:#FCA5A5;">
+                (Không có pagination · vỡ scroll ngang trên mobile · thiếu trạng thái Loading/Empty)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CLEAN UI -->
+        <div class="card col-clean">
+          <div class="card-head">
+            <span>SAU — Đã qua frontend-slop-kit (Preset: academic/product-clean)</span>
+            <span class="score-pill">Slop Score: 96/100</span>
+          </div>
+          <div class="card-body">
+            <div class="clean-ui-frame">
+              <div class="clean-ui-top">
+                <div class="clean-ui-title">Đơn hàng (24–25/12/2026)</div>
+                <div class="clean-ui-actions">
+                  <button class="ui-state-btn active" type="button" data-uistate="data">Dữ liệu</button>
+                  <button class="ui-state-btn" type="button" data-uistate="empty">Rỗng</button>
+                  <button class="ui-state-btn" type="button" data-uistate="loading">Đang tải</button>
+                  <button class="clean-ui-primary" type="button">Xuất CSV</button>
+                </div>
+              </div>
+              <div class="clean-ui-kpis">
+                <div class="clean-kpi"><div class="l">Tổng đơn</div><div class="n">1,284</div></div>
+                <div class="clean-kpi"><div class="l">Đúng hạn</div><div class="n">88.7%</div></div>
+                <div class="clean-kpi"><div class="l">Chờ xử lý</div><div class="n">42</div></div>
+              </div>
+
+              <div id="cleanUiData">
+                <div class="table-wrap">
+                  <table class="clean-ui-table">
+                    <thead>
+                      <tr><th>Mã</th><th>Khách hàng</th><th>Tổng tiền</th><th>Trạng thái</th></tr>
+                    </thead>
+                    <tbody id="orderRows"></tbody>
+                  </table>
+                </div>
+                <div class="clean-pagination">
+                  <span id="pgInfo">Trang 1/2 · 6 đơn mẫu</span>
+                  <div class="pg-btns">
+                    <button class="pg-btn active" type="button" data-page="1">1</button>
+                    <button class="pg-btn" type="button" data-page="2">2</button>
+                  </div>
+                </div>
+              </div>
+              <div id="cleanUiEmpty" class="ui-empty-box" style="display:none;">
+                Không có đơn hàng nào khớp bộ lọc hiện tại. <br />
+                <span class="mono" style="font-size:11px;color:var(--ink-3);">[Empty state hợp lệ theo design-contract.json]</span>
+              </div>
+              <div id="cleanUiLoading" class="ui-empty-box" style="display:none;">
+                Đang tải danh sách đơn hàng từ API... <br />
+                <span class="mono" style="font-size:11px;color:var(--ink-3);">[Loading state hợp lệ theo design-contract.json]</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Findings Table -->
+      <div class="audit-box">
+        <div class="audit-head">
+          <span>Báo cáo kiểm tra tĩnh (<code>.anti-slop/ui_slop_report.json</code>)</span>
+          <span class="mono" style="color:var(--ink-3);">5 phát hiện chính</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Duyệt</th><th>Mức độ</th><th>Vị trí</th><th>Lỗi AI Slop phát hiện</th><th>Trạng thái</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><input type="checkbox" class="fix-check" data-pts="18" checked /></td>
+                <td><span class="tag tag-crit">CRITICAL</span></td>
+                <td><code>Orders.tsx:14</code></td>
+                <td>Dùng <code>linear-gradient</code> tím-hồng &amp; glow trái với <code>no-gradient: true</code></td>
+                <td class="st-cell"><span class="tag tag-pass">ĐÃ SỬA</span></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="fix-check" data-pts="15" checked /></td>
+                <td><span class="tag tag-crit">CRITICAL</span></td>
+                <td><code>Orders.tsx:48</code></td>
+                <td>Bảng &gt; 20 dòng thiếu phân trang + vỡ scroll ngang tại viewport <code>390×844</code></td>
+                <td class="st-cell"><span class="tag tag-pass">ĐÃ SỬA</span></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="fix-check" data-pts="12" checked /></td>
+                <td><span class="tag tag-warn">WARNING</span></td>
+                <td><code>Orders.tsx:22–24</code></td>
+                <td>3 nút dùng 3 màu &amp; 3 border-radius khác nhau (lệch token nút chính/phụ)</td>
+                <td class="st-cell"><span class="tag tag-pass">ĐÃ SỬA</span></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="fix-check" data-pts="12" checked /></td>
+                <td><span class="tag tag-warn">WARNING</span></td>
+                <td><code>Orders.tsx:28</code></td>
+                <td>Chứa microcopy thừa kiểu AI (<em>"Lưu ý từ AI..."</em>) và 3 emoji trên tiêu đề</td>
+                <td class="st-cell"><span class="tag tag-pass">ĐÃ SỬA</span></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="fix-check" data-pts="11" checked /></td>
+                <td><span class="tag tag-warn">WARNING</span></td>
+                <td><code>Orders.tsx:71</code></td>
+                <td>Thiếu trạng thái <code>loading</code> và <code>empty</code> bắt buộc</td>
+                <td class="st-cell"><span class="tag tag-pass">ĐÃ SỬA</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         TAB 2: SLIDE
+         ===================================================== -->
+    <section class="panel active" id="panel-slide">
+      <div class="section-head">
+        <div>
+          <h2>Output 1 — Slide thuyết trình (<code>01-slide-slop</code> · Demo Tuần 1)</h2>
+          <p>Dùng chung <code>design-contract.json</code> với Frontend + lồng <code>text-slop-kit</code> + đối chiếu số liệu với báo cáo nguồn.</p>
+        </div>
+        <div class="io-strip">
+          <span class="io-chip"><strong>Input:</strong> report.md + design-contract.json</span>
+          <span class="io-chip"><strong>Output:</strong> clean_slides.html + speaker_notes.md + slide_slop_report.json</span>
+        </div>
+      </div>
+
+      <div class="compare">
+        <!-- SLOP SLIDE -->
+        <div class="card col-slop">
+          <div class="card-head">
+            <span>TRƯỚC — Slide bị nhồi chữ, raw LaTeX &amp; lệch số liệu</span>
+            <span class="score-pill">Slop Score: 36/100</span>
+          </div>
+          <div class="card-body">
+            <div class="slide-canvas slide-slop">
+              <div>
+                <h4>Kết Quả Nghiên Cứu Mô Hình LightGCN Toàn Diện 🚀</h4>
+                <ul>
+                  <li>Trong kỷ nguyên chuyển đổi số mạnh mẽ, hệ thống gợi ý đóng vai trò vô cùng then chốt trong việc nâng cao trải nghiệm người dùng hiện đại.</li>
+                  <li>Mô hình LightGCN đã loại bỏ thành phần feature transformation và non-linear activation để tối ưu hóa quá trình lan truyền thông tin trên đồ thị.</li>
+                  <li>Thực nghiệm trên bộ dữ liệu chuẩn cho thấy mô hình đạt độ chính xác đột phá lên tới <strong style="color:#B91C1C;">92.4%</strong> vượt trội so với mọi phương pháp truyền thống.</li>
+                  <li>Ngoài ra, biểu đồ và các chỉ số Recall@K, NDCG@K đều chứng minh hiệu năng ấn tượng của kiến trúc đồ thị nhẹ nhàng, linh hoạt và bền vững.</li>
+                  <li>Hơn nữa, việc tích hợp Neo4j giúp giải quyết triệt để mọi thách thức về khả năng giải thích kết quả gợi ý cho người dùng cuối.</li>
+                </ul>
+                <div class="slide-raw-math">
+                  Công thức bị để raw: e_u^(k+1) = \sum_{i \in N_u} (1 / \sqrt{|N_u||N_i|}) * e_i^(k)
+                </div>
+              </div>
+              <div style="font-size:9px;color:#6D28D9;display:flex;justify-content:space-between;">
+                <span>138 từ / slide (vượt ngưỡng 45 từ)</span>
+                <span>Không có breadcrumb mục</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CLEAN SLIDE -->
+        <div class="card col-clean">
+          <div class="card-head">
+            <span>SAU — Đã qua slide-slop-kit (1 thông điệp · LaTeX chuẩn · số thật)</span>
+            <span class="score-pill">Slop Score: 94/100</span>
+          </div>
+          <div class="card-body">
+            <div class="slide-canvas slide-clean">
+              <div>
+                <div class="slide-crumb">
+                  <span>03 / Kết quả thực nghiệm</span>
+                  <span>Slide 5 / 12</span>
+                </div>
+                <h4>LightGCN tăng Recall@20 thêm 11.2% so với baseline</h4>
+                <div class="slide-clean-grid">
+                  <div>
+                    <div class="slide-big-metric">
+                      <div class="v">88.7%</div>
+                      <div class="c">Độ bao phủ Top-20 (khớp <code>results.json:18</code>)</div>
+                    </div>
+                    <div style="margin-top:10px;">
+                      <div class="math-rendered" aria-label="Công thức LightGCN">
+                        <span><i>e</i><sub><i>u</i></sub><sup>(<i>k</i>+1)</sup> =</span>
+                        <span>∑<sub><i>i</i>∈<i>N</i><sub><i>u</i></sub></sub></span>
+                        <span class="frac"><span class="num">1</span><span>√(|<i>N</i><sub><i>u</i></sub>||<i>N</i><sub><i>i</i></sub>|)</span></span>
+                        <span><i>e</i><sub><i>i</i></sub><sup>(<i>k</i>)</sup></span>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- Clean mini bar SVG -->
+                  <svg viewBox="0 0 210 112" width="100%" role="img" aria-label="So sánh Recall@20 giữa 3 mô hình">
+                    <line x1="28" y1="88" x2="202" y2="88" stroke="#C5BEB0" stroke-width="1"/>
+                    <text x="6" y="24" font-size="8.5" fill="#6C7480" font-family="JetBrains Mono">100%</text>
+                    <text x="11" y="57" font-size="8.5" fill="#6C7480" font-family="JetBrains Mono">50%</text>
+                    <text x="16" y="90" font-size="8.5" fill="#6C7480" font-family="JetBrains Mono">0%</text>
+                    <!-- MF -->
+                    <rect x="44" y="42" width="32" height="46" fill="#C5BEB0" rx="2"/>
+                    <text x="60" y="38" text-anchor="middle" font-size="8.5" fill="#4A515C" font-family="JetBrains Mono">69.4%</text>
+                    <text x="60" y="102" text-anchor="middle" font-size="9" fill="#4A515C">MF</text>
+                    <!-- NGCF -->
+                    <rect x="100" y="36" width="32" height="52" fill="#7FA8A3" rx="2"/>
+                    <text x="116" y="32" text-anchor="middle" font-size="8.5" fill="#4A515C" font-family="JetBrains Mono">77.5%</text>
+                    <text x="116" y="102" text-anchor="middle" font-size="9" fill="#4A515C">NGCF</text>
+                    <!-- LightGCN -->
+                    <rect x="156" y="27" width="32" height="61" fill="#0E5A54" rx="2"/>
+                    <text x="172" y="23" text-anchor="middle" font-size="8.5" font-weight="600" fill="#0E5A54" font-family="JetBrains Mono">88.7%</text>
+                    <text x="172" y="102" text-anchor="middle" font-size="9" font-weight="600" fill="#171A1F">LightGCN</text>
+                  </svg>
+                </div>
+              </div>
+              <div class="slide-foot">
+                <span>24 từ / slide · Min font: 12pt</span>
+                <span>Nguồn: evals/results.json · 0 raw LaTeX</span>
+              </div>
+            </div>
+            <details class="notes-toggle">
+              <summary>Xem speaker_notes.md đi kèm (tách khỏi mặt slide)</summary>
+              <p style="margin:6px 0 0;color:var(--ink-2);">
+                "Ở bước này nhóm giữ lại phép lan truyền tuyến tính để tránh overfitting. Trên tập kiểm thử thực tế,
+                LightGCN đạt <strong>88.7%</strong> (tăng 11.2 điểm phần trăm so với NGCF ở mức 77.5%). Phần sau em sẽ trình bày truy vấn Neo4j..."
+              </p>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <div class="audit-box">
+        <div class="audit-head">
+          <span>Kiểm tra tự động (<code>.anti-slop/slide_slop_report.json</code>)</span>
+          <span class="tag tag-pass">ĐÃ SỬA 4/4</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mức độ</th><th>Vị trí</th><th>Vấn đề</th><th>Hướng xử lý</th></tr></thead>
+            <tbody>
+              <tr><td><span class="tag tag-crit">CRITICAL</span></td><td><code>Slide 5</code></td><td>Số <code>92.4%</code> không khớp <code>results.json:18</code> (<code>88.7%</code>)</td><td>Thay bằng số thật + gắn nguồn</td></tr>
+              <tr><td><span class="tag tag-crit">CRITICAL</span></td><td><code>Slide 5</code></td><td>Công thức để dạng raw LaTeX (<code>\sum</code>, <code>\sqrt</code>)</td><td>Render thành toán học chuẩn</td></tr>
+              <tr><td><span class="tag tag-warn">WARNING</span></td><td><code>Slide 5</code></td><td>138 từ/slide, vượt ngưỡng 45 từ + font nội dung 9.8pt</td><td>Rút còn 24 từ, chuyển lời dẫn sang <code>speaker_notes.md</code></td></tr>
+              <tr><td><span class="tag tag-warn">WARNING</span></td><td><code>Slide 5</code></td><td>Dùng gradient tím ngoài <code>design-contract.json</code></td><td>Đồng bộ token nền sáng + màu nhấn <code>#0E5A54</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         TAB 3: REPORT & CHART & RUNBOOK
+         ===================================================== -->
+    <section class="panel" id="panel-report">
+      <div class="section-head">
+        <div>
+          <h2>Output 2 — Báo cáo, Biểu đồ &amp; Runbook (<code>02-report-slop</code> · Demo Tuần 2)</h2>
+          <p>Lồng <code>text-slop-kit</code> + <code>fact-grounder</code>: đối chiếu chéo ảnh, CSV/log, đường dẫn file, nhãn/scale biểu đồ.</p>
+        </div>
+        <div class="io-strip">
+          <span class="io-chip"><strong>Input:</strong> report.md + evidence_dir/ (CSV, ảnh)</span>
+          <span class="io-chip"><strong>Output:</strong> report.html + report_audit.json + figure_checks.json</span>
+        </div>
+      </div>
+
+      <div class="compare">
+        <!-- SLOP REPORT -->
+        <div class="card col-slop">
+          <div class="card-head">
+            <span>TRƯỚC — Lệch ảnh vs chữ, số bịa, biểu đồ chồng chữ</span>
+            <span class="score-pill">Slop Score: 31/100</span>
+          </div>
+          <div class="card-body report-excerpt">
+            <h4>3.1. Thực nghiệm thu thập gói tin trên môi trường Lab</h4>
+            <p>
+              <span class="hl-warn">Trong bối cảnh an toàn thông tin ngày càng trở nên cấp thiết,</span>
+              nhóm đã tiến hành triển khai thành công hệ thống giám sát trên máy
+              <span class="hl-bad">Ubuntu 22.04</span> (xem Hình 3.1). Kết quả cho thấy độ trễ giảm mạnh
+              và đạt độ chính xác <span class="hl-bad">98.5%</span> trên mọi kịch bản tấn công.
+            </p>
+            <p style="font-size:11.5px;color:var(--bad);margin:4px 0 8px;">
+              [Chú thích Hình 3.1 — file: <code>evidence/capture_kali.png</code> -> thực tế là <strong>Kali Linux</strong>!]
+            </p>
+
+            <!-- Bad overlapping SVG chart -->
+            <div class="chart-box" style="background:#fff;border-color:#EBC6BF;">
+              <div style="font-size:11px;color:var(--bad);font-weight:600;margin-bottom:4px;">Biểu đồ lỗi: gộp 2 dữ liệu lệch scale + chữ đè nhau + thiếu đơn vị</div>
+              <svg viewBox="0 0 360 120" width="100%" role="img" aria-label="Biểu đồ bị lỗi chồng chữ và lệch scale">
+                <line x1="30" y1="95" x2="340" y2="95" stroke="#999"/>
+                <line x1="30" y1="15" x2="30" y2="95" stroke="#999"/>
+                <polyline points="40,93 110,92 180,91 250,90 320,89" fill="none" stroke="#EC4899" stroke-width="2.5"/>
+                <polyline points="40,80 110,50 180,30 250,25 320,20" fill="none" stroke="#8B5CF6" stroke-width="2.5"/>
+                <text x="108" y="48" font-size="10" fill="#4C1D95">Throughput=14200</text>
+                <text x="122" y="54" font-size="10" fill="#BE185D">ErrorRate=0.04</text>
+                <text x="175" y="28" font-size="10" fill="#4C1D95">Throughput=18900</text>
+                <text x="180" y="92" font-size="10" fill="#BE185D">Loss0.031Loss0.029</text>
+                <text x="200" y="112" font-size="9.5" fill="#991B1B">Time (không rõ đơn vị)</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- CLEAN REPORT -->
+        <div class="card col-clean">
+          <div class="card-head">
+            <span>SAU — Đúng thực tế, gắn nguồn file:dòng &amp; tách trục biểu đồ</span>
+            <span class="score-pill">Slop Score: 95/100</span>
+          </div>
+          <div class="card-body report-excerpt">
+            <h4>3.1. Thực nghiệm thu thập gói tin trên môi trường Lab</h4>
+            <p>
+              Nhóm triển khai thu thập gói tin trên máy <span class="hl-good">Kali Linux 2024.3</span>
+              (khớp <code>evidence/capture_kali.png</code>). Trên tập kiểm thử 4.200 phiên
+              (<code>logs/eval_run2.csv</code>), tỷ lệ phát hiện đạt <span class="hl-good">91.2%</span>;
+              kịch bản Zero-day chưa có dữ liệu kiểm chứng (<span class="tag tag-info">UNVERIFIED</span>).
+            </p>
+
+            <!-- Clean split SVG charts -->
+            <div class="chart-box">
+              <div style="font-size:11px;color:var(--pass);font-weight:600;margin-bottom:6px;">Biểu đồ sạch: tách 2 khung riêng theo đơn vị · không chồng chữ</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <svg viewBox="0 0 170 98" width="100%" role="img" aria-label="Lưu lượng gói tin req/s">
+                  <text x="6" y="12" font-size="8.5" font-weight="600" fill="#171A1F">Lưu lượng (req/s)</text>
+                  <line x1="22" y1="74" x2="162" y2="74" stroke="#C5BEB0"/>
+                  <polyline points="30,62 62,48 94,35 126,28 154,24" fill="none" stroke="#0E5A54" stroke-width="2"/>
+                  <circle cx="30" cy="62" r="2.5" fill="#0E5A54"/><circle cx="154" cy="24" r="2.5" fill="#0E5A54"/>
+                  <text x="30" y="56" font-size="7.5" fill="#0E5A54" font-family="JetBrains Mono">8.2k</text>
+                  <text x="150" y="18" text-anchor="end" font-size="7.5" fill="#0E5A54" font-family="JetBrains Mono">18.9k</text>
+                  <text x="92" y="90" text-anchor="middle" font-size="8" fill="#6C7480">Phút (từ 0 -&gt; 20)</text>
+                </svg>
+                <svg viewBox="0 0 170 98" width="100%" role="img" aria-label="Tỷ lệ lỗi phần trăm">
+                  <text x="6" y="12" font-size="8.5" font-weight="600" fill="#171A1F">Tỷ lệ lỗi (%)</text>
+                  <line x1="22" y1="74" x2="162" y2="74" stroke="#C5BEB0"/>
+                  <polyline points="30,36 62,46 94,54 126,60 154,64" fill="none" stroke="#B33A2B" stroke-width="2"/>
+                  <circle cx="30" cy="36" r="2.5" fill="#B33A2B"/><circle cx="154" cy="64" r="2.5" fill="#B33A2B"/>
+                  <text x="30" y="30" font-size="7.5" fill="#B33A2B" font-family="JetBrains Mono">4.0%</text>
+                  <text x="150" y="58" text-anchor="end" font-size="7.5" fill="#B33A2B" font-family="JetBrains Mono">1.2%</text>
+                  <text x="92" y="90" text-anchor="middle" font-size="8" fill="#6C7480">Phút (từ 0 -&gt; 20)</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Runbook mini output -->
+            <div class="runbook-mini">
+              <strong>Kèm <code>runbook.md</code> chuẩn Runme (CLI vs Portal + Verify/Rollback):</strong>
+              <pre># [CLI - Idempotent] Kiểm tra gói tin (không ghi đè file cũ)
+python scripts/verify_capture.py --input logs/eval_run2.csv
+# Verify   : exit code 0, printed "91.2% (4200 rows)"
+# Rollback : rm -f .anti-slop/tmp_*.csv</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="audit-box">
+        <div class="audit-head">
+          <span>Bảng đối chiếu bằng chứng (<code>.anti-slop/report_audit.json</code>)</span>
+          <span class="mono" style="color:var(--ink-3);">Đạt · Lệch · Thiếu căn cứ</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mục</th><th>Nội dung khẳng định</th><th>Nguồn kiểm tra</th><th>Kết quả</th></tr></thead>
+            <tbody>
+              <tr><td><code>FACT-01</code></td><td>Hệ điều hành thực nghiệm là Ubuntu 22.04</td><td><code>evidence/capture_kali.png</code> (OCR)</td><td><span class="tag tag-crit">LỆCH -&gt; Kali Linux</span></td></tr>
+              <tr><td><code>FACT-02</code></td><td>Độ chính xác 98.5%</td><td><code>logs/eval_run2.csv</code></td><td><span class="tag tag-crit">LỆCH -&gt; 91.2%</span></td></tr>
+              <tr><td><code>FACT-03</code></td><td>Hiệu quả trên tấn công Zero-day</td><td>Không tìm thấy log kiểm thử</td><td><span class="tag tag-info">THIẾU CĂN CỨ</span></td></tr>
+              <tr><td><code>FIG-01</code></td><td>Biểu đồ 3.2 gộp <code>req/s</code> và <code>%</code> chung 1 trục</td><td><code>figure_checks.json</code></td><td><span class="tag tag-pass">ĐÃ TÁCH 2 KHUNG</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         TAB 4: FILE TEXT (README / EMAIL VN / VN-JP)
+         ===================================================== -->
+    <section class="panel" id="panel-text">
+      <div class="section-head">
+        <div>
+          <h2>Output 3 — File Text &amp; Đa ngôn ngữ (<code>03-text-slop</code> · Demo Tuần 3)</h2>
+          <p>Khử văn mẫu AI cho README, Email, Proposal (VN/EN/JP) + khóa thuật ngữ <code>glossary.yaml</code> &amp; kiểm tra khớp số liệu/ngày.</p>
+        </div>
+        <div class="io-strip">
+          <span class="io-chip"><strong>Input:</strong> README.md / email.txt + style-contract.yaml</span>
+          <span class="io-chip"><strong>Output:</strong> clean_*.md + text_slop_report.json</span>
+        </div>
+      </div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" type="button" data-textcase="readme">README.md</button>
+        <button class="subtab-btn" type="button" data-textcase="email">Email báo cáo VN</button>
+        <button class="subtab-btn" type="button" data-textcase="vnjp">Đồng bộ VN–JP (Số liệu &amp; Keigo)</button>
+      </div>
+
+      <!-- Case: README -->
+      <div class="text-case active" id="case-readme">
+        <div class="compare">
+          <div class="card col-slop">
+            <div class="card-head"><span>TRƯỚC — Văn mẫu sáo rỗng, emoji dày</span><span class="score-pill">34/100</span></div>
+            <div class="card-body prose-box">🚀✨ <strong>Chào mừng bạn đến với Repo Siêu Việt!</strong> ✨🚀
+
+<span class="hl-bad">Trong bối cảnh kỷ nguyên số phát triển không ngừng,</span> dự án của chúng tôi <span class="hl-bad">không chỉ</span> cung cấp giải pháp vượt trội <span class="hl-bad">mà còn đóng vai trò then chốt</span> trong việc nâng tầm hiệu suất làm việc của bạn.
+
+🔥 <strong>Tính năng đột phá:</strong>
+• Tốc độ siêu nhanh và mượt mà!
+• Bảo mật tuyệt đối và đáng tin cậy!
+• <span class="hl-warn">Hơn nữa,</span> kiến trúc linh hoạt dễ mở rộng!</div>
+          </div>
+          <div class="card col-clean">
+            <div class="card-head"><span>SAU — Ngắn, cụ thể, có lệnh chạy thật</span><span class="score-pill">93/100</span></div>
+            <div class="card-body prose-box"><strong>anti-slop-kit</strong>
+
+Bộ script và skill kiểm tra chất lượng đầu ra AI (Text, Báo cáo, Slide, Frontend, Code) trước khi bàn giao.
+
+<strong>Cài đặt (Claude Code / Codex / Antigravity):</strong>
+<code>python kit-factory/sync.py --scope project</code>
+
+<strong>Kiểm thử nhanh:</strong>
+<code>python evals/run_evals.py</code> -&gt; xuất báo cáo tại <code>.anti-slop/</code>.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Case: Email VN -->
+      <div class="text-case" id="case-email">
+        <div class="compare">
+          <div class="card col-slop">
+            <div class="card-head"><span>TRƯỚC — Giọng dịch máy, dài dòng</span><span class="score-pill">38/100</span></div>
+            <div class="card-body prose-box"><span class="hl-bad">Hy vọng email này tìm thấy anh/chị trong trạng thái tràn đầy năng lượng!</span>
+
+Em xin phép được gửi đến anh/chị một bản cập nhật nhanh chóng nhưng vô cùng toàn diện về tiến độ dự án tuyệt vời của nhóm chúng em trong tuần vừa qua. <span class="hl-warn">Không có gì ngạc nhiên khi</span> mọi thứ đang tiến triển một cách xuất sắc, tuy nhiên còn 1 vấn đề nhỏ cần anh/chị xem xét.</div>
+          </div>
+          <div class="card col-clean">
+            <div class="card-head"><span>SAU — Đúng trọng tâm, dễ đọc trên điện thoại</span><span class="score-pill">92/100</span></div>
+            <div class="card-body prose-box">Chào anh/chị,
+
+Em gửi nhanh tiến độ Sprint 2 (04/01–08/01):
+- Hoàn thành: CLI sync 3 tool và module <code>text-slop</code> (4/5 test pass).
+- Đang vướng: cần xác nhận quy tắc bỏ qua file <code>vendor/**</code> khi quét repo.
+- Dự kiến: chốt bản <code>v0.1</code> vào thứ Sáu 08/01.
+
+Nhờ anh/chị phản hồi giúp trước 17h ngày mai ạ.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Case: VN-JP -->
+      <div class="text-case" id="case-vnjp">
+        <div class="compare">
+          <div class="card col-slop">
+            <div class="card-head"><span>TRƯỚC — Lệch mốc ngày &amp; số tiền giữa VN–JP</span><span class="score-pill">33/100</span></div>
+            <div class="card-body prose-box">[VN] Bàn giao bản beta vào ngày <span class="hl-bad">15/01/2027</span>, chi phí <span class="hl-bad">450,000 JPY</span>.
+[JP] ベータ版は <span class="hl-bad">2027年1月18日</span> に納品し、費用は <span class="hl-bad">420,000円</span> となります。<span class="hl-warn">どうぞよろしくお願いしますね。</span>
+
+<span class="mono" style="color:var(--bad);font-size:11.5px;">[cross_lang_audit] FAIL: 2 số liệu lệch + Keigo quá thân mật</span></div>
+          </div>
+          <div class="card col-clean">
+            <div class="card-head"><span>SAU — Khớp 100% SSOT + Keigo chuẩn</span><span class="score-pill">94/100</span></div>
+            <div class="card-body prose-box">[VN] Bàn giao bản beta vào ngày <span class="hl-good">15/01/2027</span>, chi phí <span class="hl-good">450,000 JPY</span>.
+[JP] ベータ版は <span class="hl-good">2027年1月15日</span> に納品予定です。お見積金額は <span class="hl-good">450,000円</span>（税別）となります。ご確認のほど、よろしくお願いいたします。
+
+<span class="mono" style="color:var(--pass);font-size:11.5px;">[cross_lang_audit] PASS: ngày khớp · tiền khớp · Keigo đạt</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         TAB 5: CODE & PR
+         ===================================================== -->
+    <section class="panel" id="panel-code">
+      <div class="section-head">
+        <div>
+          <h2>Output 4 — Code &amp; PR Description (<code>04-code-slop</code> · Demo Tuần 4)</h2>
+          <p>Dọn comment giáo trình thừa, biến/file rác, secret lộ, logic sai &amp; viết PR ngắn gọn có bằng chứng test thật.</p>
+        </div>
+        <div class="io-strip">
+          <span class="io-chip"><strong>Input:</strong> git diff main...HEAD</span>
+          <span class="io-chip"><strong>Output:</strong> code sạch + audit_report.md + pr_description.md</span>
+        </div>
+      </div>
+
+      <div class="compare">
+        <!-- SLOP CODE -->
+        <div class="card col-slop">
+          <div class="card-head"><span>TRƯỚC — Comment thừa, lộ key, bug dấu phẩy</span><span class="score-pill">40/100</span></div>
+          <div class="card-body">
+            <pre class="code-block"><span class="c-bad">// Khai báo biến API key bí mật dùng cho dịch vụ xuất dữ liệu</span>
+<span class="c-bad">const API_KEY = "sk-live-98f2a1c4...";</span>
+
+<span class="c-dim">// Hàm này dùng để chuyển danh sách đơn hàng sang CSV</span>
+<span class="c-dim">// Bước 1: lặp qua từng đơn hàng trong danh sách orders</span>
+export function exportCsv(orders: any[]): string {
+  <span class="c-dim">// Khởi tạo biến unusedFilter (không dùng)</span>
+  <span class="c-bad">const unusedFilter = true;</span>
+  <span class="c-dim">// Trả về chuỗi kết quả đã nối bằng dấu phẩy</span>
+  return orders.map(o =&gt; `${o.id},${o.name}`).join("\n");
+}</pre>
+            <div class="pr-box" style="border-color:#EBC6BF;background:var(--bad-soft);">
+              <strong>PR Description cũ:</strong> "This groundbreaking PR seamlessly leverages cutting-edge CSV serialization to revolutionize order exporting!" <span class="mono" style="color:var(--bad);">(0 dẫn chứng test)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CLEAN CODE -->
+        <div class="card col-clean">
+          <div class="card-head"><span>SAU — Code gọn, sửa bug escape, không secret</span><span class="score-pill">93/100</span></div>
+          <div class="card-body">
+            <pre class="code-block"><span class="c-ok">interface OrderRow { id: string; name: string }</span>
+
+function escapeCell(value: string): string {
+  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function exportCsv(orders: OrderRow[]): string {
+  if (orders.length === 0) return "";
+  return orders.map(o =&gt; `${escapeCell(o.id)},${escapeCell(o.name)}`).join("\n");
+}</pre>
+            <div class="pr-box" style="border-color:#C3E0D1;background:var(--pass-soft);">
+              <strong>pr_description.md:</strong><br />
+              - <em>Thay đổi:</em> Escape ô CSV có dấu phẩy/ngoặc kép, xử lý mảng rỗng, bỏ biến thừa tại <code>src/orders/export.ts</code>; bỏ key cứng (chuyển sang <code>.env</code>).<br />
+              - <em>Kiểm tra:</em> <code>npm test</code> -&gt; <strong>12/12 PASS</strong> · Secret scan: <strong>0 leak</strong>.<br />
+              - <em>Lưu ý:</em> Không chạm file ngoài phạm vi <code>src/orders/**</code>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         TAB 6: NESTED ARCHITECTURE & EVALS
+         ===================================================== -->
+    <section class="panel" id="panel-arch">
+      <div class="section-head">
+        <div>
+          <h2>Cấu trúc lồng nhau &amp; Điểm đánh giá tổng hợp</h2>
+          <p>Toàn bộ 5 module dùng chung <strong>1 bộ hợp đồng + 1 lõi kiểm chứng</strong>, cài 1 lệnh cho <strong>Claude Code · Codex · Antigravity</strong>.</p>
+        </div>
+        <div class="io-strip">
+          <span class="io-chip"><strong>Repo:</strong> 100% mã nguồn nội bộ (an toàn chuỗi cung ứng)</span>
+          <span class="io-chip"><strong>Output dir:</strong> .anti-slop/</span>
+        </div>
+      </div>
+
+      <!-- Two-Mode Scope: GUARD + FIX -->
+      <div class="mode-grid">
+        <div class="mode-card">
+          <div class="m-tag">Mode 1 · GUARD (Chống từ đầu)</div>
+          <h3>Ràng buộc AI ngay trước khi sinh</h3>
+          <p>Nạp sẵn <code>design-contract.json</code>, <code>style-contract.yaml</code> và <code>evidence_dir/</code> để ép AI lên dàn ý/token trước khi tạo mới.</p>
+          <div class="mode-steps">Contracts + Facts -&gt; Plan -&gt; Generate -&gt; Self-Check -&gt; Output sạch</div>
+        </div>
+        <div class="mode-card fix-mode">
+          <div class="m-tag">Mode 2 · FIX (Sửa đồ đã có sẵn)</div>
+          <h3>Quét, khóa vùng bảo vệ &amp; sửa an toàn</h3>
+          <p>Nhận file/repo đã bị slop sẵn, lưu bản gốc (backup/diff), chỉ sửa mục <strong>@Người làm duyệt</strong> và bảo toàn số liệu, link, logic gốc.</p>
+          <div class="mode-steps">Scan -&gt; Score Trước -&gt; Duyệt -&gt; Fix có backup -&gt; Re-scan &amp; Verify -&gt; Score Sau</div>
+        </div>
+      </div>
+
+      <!-- Nested Box Architecture -->
+      <div class="nest-outer">
+        <div class="nest-title">
+          <span>KIT CHA: anti-slop-kit (Orchestrator + STYLE ROUTER -&gt; nạp Style Pack trước khi gọi Skill)</span>
+          <span class="tag tag-info">sync: --scope project | global</span>
+        </div>
+        <div class="nest-box" style="margin-bottom:12px;border-color:var(--ink);background:#FFFFFF;">
+          <h4>00-style-router (Bộ điều hướng đứng trước mọi Skill — Bạn / LEAD phụ trách)</h4>
+          <p style="margin:0;font-size:12.5px;color:var(--ink-2);">
+            Nhận <code>request.schema.json</code> (output, mode <code>GUARD|FIX</code>, ngôn ngữ, audience, style_hint) -&gt; chấm điểm khớp <code>style_registry.yaml</code> (VD: <code>jp-corporate</code> Nhật · <code>western-minimal</code> Âu–Mỹ · <code>academic-vn</code> Học thuật VN). Nếu <code>confidence &lt; 0.70</code> sẽ dừng hỏi Top 2–3 style thay vì tự đoán.
+          </p>
+        </div>
+        <div class="nest-top-grid">
+          <div class="nest-box">
+            <h4>SHARED CONTRACTS (1 nguồn sự thật)</h4>
+            <ul>
+              <li><code>design-contract.json</code> — bảng màu, font, cấm gradient/SVG lỗi, responsive, pagination</li>
+              <li><code>style-contract.yaml</code> — từ cấm AI (VN/EN/JP), mật độ emoji/bold, glossary khóa cứng</li>
+              <li><code>presets/</code> — <code>academic-clean</code>, <code>product-clean</code>, <code>slide-minimal</code></li>
+            </ul>
+          </div>
+          <div class="nest-box core">
+            <h4>CORE LAYER: slop-core (Mọi module gọi lên)</h4>
+            <ul>
+              <li><code>slop_scanner.py</code> — quét tĩnh chính xác (regex, CSS/JSX, PPTX/MD)</li>
+              <li><code>fact_grounder.py</code> — verify file:dòng, link, ảnh, số liệu CSV/JSON</li>
+              <li><code>score_engine.py</code> — tính <strong>Slop Score 0–100</strong> + luồng <em>Duyệt -&gt; Sửa -&gt; Re-scan</em></li>
+            </ul>
+          </div>
+        </div>
+        <div class="nest-modules">
+          <div class="mono" style="font-size:11.5px;font-weight:600;color:var(--accent);">MODULES LỒNG NHAU (chạy lẻ được, chạy chung đồng bộ 100%)</div>
+          <div class="mod-grid">
+            <div class="mod-item">
+              <div class="m-name">text-slop-kit</div>
+              <div>README, Email (VN/JP), Proposal, Docs</div>
+              <div class="m-uses">lồng: slop-core + style</div>
+            </div>
+            <div class="mod-item">
+              <div class="m-name">report-slop-kit</div>
+              <div>Báo cáo MD/HTML/Docx, Chart, Mermaid, Runbook</div>
+              <div class="m-uses">lồng: core + text-slop</div>
+            </div>
+            <div class="mod-item">
+              <div class="m-name">slide-slop-kit</div>
+              <div>Slide HTML/PPTX, LaTeX chuẩn, Speaker notes</div>
+              <div class="m-uses">lồng: core + text + report</div>
+            </div>
+            <div class="mod-item">
+              <div class="m-name">frontend-slop-kit</div>
+              <div>Web/Dashboard/Streamlit, Token, Mobile, UX</div>
+              <div class="m-uses">lồng: core + text + design</div>
+            </div>
+            <div class="mod-item">
+              <div class="m-name">code-slop-kit</div>
+              <div>Comment thừa, biến rác, secret, bug, PR desc</div>
+              <div class="m-uses">lồng: core + text + diff</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Score Summary Bars -->
+      <div class="audit-box" style="padding:16px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <strong style="font-size:14px;">Hiệu quả mô phỏng trên bộ Eval mẫu (Slop Score: Trước vs Sau)</strong>
+          <span class="mono" style="font-size:11.5px;color:var(--ink-3);">Thanh hồng: Trước · Thanh xanh: Sau</span>
+        </div>
+        <div class="bar-row"><span>1. Slide (S1)</span><div class="bar-track"><div class="bar-before" style="width:36%"></div><div class="bar-after" style="width:94%"></div></div><span class="mono">36 -&gt; <strong>94</strong></span></div>
+        <div class="bar-row"><span>2. Báo cáo (S2)</span><div class="bar-track"><div class="bar-before" style="width:31%"></div><div class="bar-after" style="width:95%"></div></div><span class="mono">31 -&gt; <strong>95</strong></span></div>
+        <div class="bar-row"><span>3. File Text (S3)</span><div class="bar-track"><div class="bar-before" style="width:35%"></div><div class="bar-after" style="width:92%"></div></div><span class="mono">35 -&gt; <strong>92</strong></span></div>
+        <div class="bar-row"><span>4. Code &amp; PR (S4)</span><div class="bar-track"><div class="bar-before" style="width:40%"></div><div class="bar-after" style="width:93%"></div></div><span class="mono">40 -&gt; <strong>93</strong></span></div>
+        <div class="bar-row"><span>5. Code FE / UI (S5)</span><div class="bar-track"><div class="bar-before" style="width:28%"></div><div class="bar-after" style="width:96%"></div></div><span class="mono">28 -&gt; <strong>96</strong></span></div>
+      </div>
+
+      <!-- Team & Positioning Table -->
+      <div class="audit-box">
+        <div class="audit-head">
+          <span>Phân công 5 người theo Output &amp; Phong cách (mỗi tuần demo 1 output)</span>
+          <span class="mono" style="color:var(--ink-3);">S1 (28/12) -&gt; S5 (29/01) · Demo tổng 01/02</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Thành viên</th><th>Output / Module phụ trách</th><th>Phong cách (Style Pack) làm chủ</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Bạn (LEAD)</strong></td><td><code>00-style-router</code> + <code>00-anti-slop</code> + <code>kit-factory</code> + <code>core/</code></td><td>Khung <code>style_registry.yaml</code> + logic chấm chọn &amp; validator</td></tr>
+              <tr><td><strong>M1</strong></td><td><code>01-slide-slop</code> (Demo Tuần 1 · 31/12)</td><td>Kiểu Nhật: <code>jp-corporate</code>, <code>jp-horensou</code>, <code>jp-keigo-business</code>, <code>jp-dense-portal</code></td></tr>
+              <tr><td><strong>M2</strong></td><td><code>02-report-slop</code> (Demo Tuần 2 · 08/01)</td><td>Học thuật / Kỹ thuật VN: <code>academic-vn</code>, <code>academic-clean</code></td></tr>
+              <tr><td><strong>M3</strong></td><td><code>03-text-slop</code> (Demo Tuần 3 · 15/01)</td><td>Doanh nghiệp / Editorial: <code>vn-tech-direct</code>, <code>en-plain-crisp</code>, <code>western-editorial</code></td></tr>
+              <tr><td><strong>M4</strong></td><td><code>04-code-slop</code> (S4 · 22/01) + <code>05-frontend-slop</code> (S5 · 29/01)</td><td>Âu–Mỹ tối giản &amp; Product: <code>western-minimal</code>, <code>western-exec</code>, <code>product-clean</code>, <code>junior-clean</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE APPROVAL SIMULATION BAR -->
+    <div class="sim-bar">
+      <div class="txt">
+        <strong>Mô phỏng Approval Gate (Tab 5 Code FE / UI):</strong>
+        Thử bỏ tick một vài lỗi trong bảng <code>ui_slop_report.json</code> ở Tab 5 rồi bấm nút bên cạnh để xem <strong>Slop Score</strong> cập nhật trực tiếp.
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-ghost" type="button" id="resetFixes">Đặt lại (chưa sửa)</button>
+        <button class="btn-accent" type="button" id="applyFixes">Áp dụng các mục đã duyệt</button>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span>Trang mẫu tự minh họa nguyên tắc <code>anti-slop-kit</code>: 1 file HTML tự chứa · 0 gradient · 0 script ngoài · Responsive.</span>
+      <span class="mono">Generated for Sprint 0 · 25/12/2026</span>
+    </footer>
+  </div>
+
+  <script>
+    // 1. Tab switching
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.panel');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach(b => {
+          b.classList.toggle('active', b === btn);
+          b.setAttribute('aria-selected', String(b === btn));
+        });
+        panels.forEach(p => p.classList.toggle('active', p.id === `panel-${target}`));
+      });
+    });
+
+    // 2. Global view mode toggle (Song song / Chỉ Slop / Chỉ Sạch)
+    const viewBtns = document.querySelectorAll('.view-btn');
+    const compares = document.querySelectorAll('.compare');
+    viewBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.view;
+        viewBtns.forEach(b => b.classList.toggle('active', b === btn));
+        compares.forEach(c => {
+          c.classList.remove('mode-slop', 'mode-clean');
+          if (mode === 'slop') c.classList.add('mode-slop');
+          if (mode === 'clean') c.classList.add('mode-clean');
+        });
+      });
+    });
+
+    // 3. Text sub-tabs
+    const subBtns = document.querySelectorAll('.subtab-btn');
+    const textCases = document.querySelectorAll('.text-case');
+    subBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.textcase;
+        subBtns.forEach(b => b.classList.toggle('active', b === btn));
+        textCases.forEach(tc => tc.classList.toggle('active', tc.id === `case-${id}`));
+      });
+    });
+
+    // 4. Clean UI Mockup: state toggle + pagination
+    const orders = [
+      { id: '#1041', name: 'Nguyễn An', total: '1.250.000đ', status: 'Hoàn tất', cls: 'tag-pass' },
+      { id: '#1042', name: 'Trần Bình', total: '890.000đ', status: 'Chờ duyệt', cls: 'tag-warn' },
+      { id: '#1043', name: 'Lê Chi', total: '2.100.000đ', status: 'Hoàn tất', cls: 'tag-pass' },
+      { id: '#1044', name: 'Phạm Dũng', total: '450.000đ', status: 'Đã hủy', cls: 'tag-crit' },
+      { id: '#1045', name: 'Võ Hạnh', total: '1.620.000đ', status: 'Hoàn tất', cls: 'tag-pass' },
+      { id: '#1046', name: 'Đặng Khoa', total: '730.000đ', status: 'Chờ duyệt', cls: 'tag-warn' }
+    ];
+    const orderRows = document.getElementById('orderRows');
+    const pgInfo = document.getElementById('pgInfo');
+    function renderPage(page) {
+      const size = 3;
+      const slice = orders.slice((page - 1) * size, page * size);
+      orderRows.innerHTML = slice.map(o => `
+        <tr>
+          <td class="mono">${o.id}</td>
+          <td>${o.name}</td>
+          <td class="mono">${o.total}</td>
+          <td><span class="tag ${o.cls}">${o.status}</span></td>
+        </tr>
+      `).join('');
+      pgInfo.textContent = `Trang ${page}/2 · ${orders.length} đơn mẫu`;
+      document.querySelectorAll('.pg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.page) === page));
+    }
+    renderPage(1);
+    document.querySelectorAll('.pg-btn').forEach(b => b.addEventListener('click', () => renderPage(Number(b.dataset.page))));
+
+    const stateBtns = document.querySelectorAll('.ui-state-btn');
+    stateBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = btn.dataset.uistate;
+        stateBtns.forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('cleanUiData').style.display = s === 'data' ? 'block' : 'none';
+        document.getElementById('cleanUiEmpty').style.display = s === 'empty' ? 'block' : 'none';
+        document.getElementById('cleanUiLoading').style.display = s === 'loading' ? 'block' : 'none';
+      });
+    });
+
+    // 5. Interactive Approval Gate simulation updating Slop Score live
+    function recomputeScores() {
+      const checks = Array.from(document.querySelectorAll('.fix-check'));
+      let gained = 0;
+      checks.forEach(ch => {
+        const cell = ch.closest('tr').querySelector('.st-cell');
+        if (ch.checked) {
+          gained += Number(ch.dataset.pts);
+          cell.innerHTML = '<span class="tag tag-pass">ĐÃ SỬA</span>';
+        } else {
+          cell.innerHTML = '<span class="tag tag-warn">CHỜ DUYỆT</span>';
+        }
+      });
+      const feAfter = Math.min(96, 28 + gained);
+      // Update FE badge & global average (other 4 fixed at 94, 95, 92, 93)
+      const avgAfter = Math.round((feAfter + 94 + 95 + 92 + 93) / 5);
+      document.getElementById('globalAfter').textContent = avgAfter;
+      document.getElementById('globalDelta').textContent = `+${avgAfter - 34} điểm`;
+      const feBadge = document.querySelector('.tab-btn[data-tab="frontend"] .tab-badge');
+      if (feBadge) feBadge.textContent = `S5 · 28 -> ${feAfter}`;
+      const cleanPill = document.querySelector('#panel-frontend .col-clean .score-pill');
+      if (cleanPill) cleanPill.textContent = `Slop Score: ${feAfter}/100`;
+    }
+
+    document.getElementById('applyFixes').addEventListener('click', () => {
+      recomputeScores();
+      document.querySelector('.tab-btn[data-tab="frontend"]').click();
+    });
+    document.getElementById('resetFixes').addEventListener('click', () => {
+      document.querySelectorAll('.fix-check').forEach(ch => { ch.checked = false; });
+      recomputeScores();
+      document.querySelector('.tab-btn[data-tab="frontend"]').click();
+    });
+    document.querySelectorAll('.fix-check').forEach(ch => ch.addEventListener('change', recomputeScores));
+  </script>
+</body>
+</html>

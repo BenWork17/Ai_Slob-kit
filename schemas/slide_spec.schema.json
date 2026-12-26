@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Slide Specification (PPTX primary + HTML preview)",
+  "type": "object",
+  "required": ["style_id", "aspect_ratio", "slides"],
+  "properties": {
+    "style_id": { "type": "string" },
+    "aspect_ratio": { "type": "string", "enum": ["16:9", "4:3"], "default": "16:9" },
+    "language": { "type": "string", "enum": ["vi", "en", "ja", "multi"], "default": "vi" },
+    "slides": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["index", "layout", "title"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 1 },
+          "section": { "type": "string" },
+          "layout": { "type": "string" },
+          "title": { "type": "string" },
+          "title_kind": { "type": "string", "enum": ["action_title", "topic_title", "hero_phrase"], "default": "topic_title" },
+          "bullets": { "type": "array", "items": { "type": "string" } },
+          "hero_metric": { "type": "object" },
+          "math_latex": { "type": "string" },
+          "chart": { "type": "object" },
+          "table": { "type": "object" },
+          "source_citation": { "type": "string" },
+          "speaker_notes": { "type": "string" },
+          "max_chars": { "type": "integer" },
+          "is_appendix": { "type": "boolean", "default": false }
+        }
+      }
+    }
+  }
+}

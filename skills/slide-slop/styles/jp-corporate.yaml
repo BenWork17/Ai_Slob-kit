@@ -1,0 +1,19 @@
+style_id: jp-corporate
+owner: M1
+display_name: "Japanese Corporate (Ringi / SIer / Ho-Ren-So)"
+title_kind: topic_title
+font_family: "Yu Gothic"
+min_font_pt: 11
+max_words_per_slide: 120
+require_citation: true
+require_appendix: true
+require_risk_section: true
+require_date_stamp: true
+require_speaker_notes: false
+palette:
+  background: "#FFFFFF"
+  text: "#1F2933"
+  accent: "#1E3A5F"
+  muted: "#64748B"
+tone: "taigen-dome / polite keigo"
+forbidden: ["gradient", "glow", "emoji", "cartoon_icons"]

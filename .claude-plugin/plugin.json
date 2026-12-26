@@ -1,0 +1,14 @@
+{
+  "name": "anti-slop-kit",
+  "version": "0.1.0",
+  "description": "GUARD + FIX anti-AI-slop kit with Style Router across Slide (PPTX/HTML), Report, Text, Code & Frontend.",
+  "skills": [
+    "skills/anti-slop",
+    "skills/style-router",
+    "skills/slide-slop",
+    "skills/report-slop",
+    "skills/text-slop",
+    "skills/code-slop",
+    "skills/frontend-slop"
+  ]
+}

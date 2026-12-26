@@ -1,0 +1,16 @@
+style_id: standard-clean
+owner: LEAD
+display_name: "Standard Clean (Fallback)"
+title_kind: action_title
+font_family: "Arial"
+min_font_pt: 14
+max_words_per_slide: 60
+require_citation: true
+require_appendix: false
+require_speaker_notes: false
+palette:
+  background: "#FFFFFF"
+  text: "#171A1F"
+  accent: "#0E5A54"
+  muted: "#6C7480"
+forbidden: ["gradient", "glow", "emoji"]

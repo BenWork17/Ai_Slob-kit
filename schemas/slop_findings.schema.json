@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Slop Findings Report",
+  "type": "object",
+  "required": ["skill", "style_id", "target", "findings"],
+  "properties": {
+    "skill": { "type": "string" },
+    "style_id": { "type": "string" },
+    "mode": { "type": "string", "enum": ["GUARD", "FIX"] },
+    "target": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "category", "severity", "location", "message"],
+        "properties": {
+          "rule_id": { "type": "string" },
+          "category": { "type": "string" },
+          "severity": { "type": "string", "enum": ["CRITICAL", "WARNING", "POLISH"] },
+          "layer": { "type": "string", "enum": ["hard_gate", "script", "judge"], "default": "script" },
+          "location": { "type": "string" },
+          "message": { "type": "string" },
+          "evidence": { "type": "string" },
+          "suggested_fix": { "type": "string" },
+          "penalty": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}
