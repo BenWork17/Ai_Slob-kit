@@ -22,9 +22,20 @@ TARGETS = {
     ],
 }
 
+SYNC_IGNORE_PATTERNS = (
+    "evals",
+    "__pycache__",
+    "*.bak",
+    "*.pyc",
+    ".pytest_cache",
+    ".DS_Store",
+    "Thumbs.db",
+)
+
 
 def sync_skills(scope: str, target_root: Path, dry_run: bool = False) -> list[str]:
     skills = sorted(p for p in SKILLS_DIR.iterdir() if p.is_dir() and (p / "SKILL.md").exists())
+    ignore = shutil.ignore_patterns(*SYNC_IGNORE_PATTERNS)
     actions: list[str] = []
     for rel_dest in TARGETS[scope]:
         dest_base = rel_dest if scope == "global" else (target_root / rel_dest)
@@ -35,7 +46,7 @@ def sync_skills(scope: str, target_root: Path, dry_run: bool = False) -> list[st
                 if dest.exists():
                     shutil.rmtree(dest)
                 dest_base.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(skill, dest)
+                shutil.copytree(skill, dest, ignore=ignore)
     return actions
 
 

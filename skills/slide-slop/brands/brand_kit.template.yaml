@@ -1,0 +1,54 @@
+# Nguồn sự thật & Load Scope lúc chạy:
+# CHỈ nạp file này khi request/slide_spec có block `brand` hoặc `brand_kit_path` tới công ty cụ thể.
+# Slide thường (không có brand) KHÔNG đọc file trong `skills/slide-slop/brands/`.
+schema_version: "1.0"
+brand_kit_id: example-corp
+company_name: "Acme Cloud"
+legal_name: "Acme Cloud JSC"
+tagline: "Governed releases without slowing engineering."
+locale: vi
+
+# ============================================================================
+# BẮT BUỘC HỎI KHI SET UP BRAND/DECK MỚI:
+#   "Bạn muốn tạo slide nền sáng (light) hay nền tối (dark)?"
+#   - light: toàn bộ slide nền sáng (#FFFFFF / #F8FAFC)
+#   - dark: toàn bộ slide nền tối (#000000 / #0B0D10)
+#   - mixed: cover & closing nền tối, nội dung nền sáng
+#   - ask: cờ chờ hỏi người dùng (skill sẽ dừng hỏi trước khi render)
+#   - auto: theo mặc định của theme_preset
+# ============================================================================
+surface_mode: ask
+
+# Preset gợi ý:
+#   ndr-light-2026           -> nền trắng #FFFFFF, chữ #111827, nhấn AA #1A6EA6, biểu đồ/cột ngang có số liệu (khuyến nghị cho doanh nghiệp VN)
+#   ndr-dark-2026            -> nền đen #000000, tiêu đề giữa 26.5pt, logo góc phải dưới (kiểu NDR 2026)
+#   nvidia-gtc-dark          -> nền đen #000000, pod #1A1A1A, viền 1px
+#   apple-bento-dark         -> nền đen #000000, bento #1D1D1F
+#   microsoft-fluent-light   -> nền trắng #FFFFFF, thẻ #F5F7FA, xanh #0F6CBD
+#   enterprise-minimal-light -> nền trắng sạch kiểu doanh nghiệp tối giản
+theme_preset: enterprise-minimal-light
+
+# Biến thể logo (PNG trong suốt; đường dẫn tuyệt đối hoặc tương đối tính từ repo root / project root)
+logo_path_dark_bg: "assets/brands/example-corp/logo_dark_bg.png"
+logo_path_light_bg: "assets/brands/example-corp/logo_light_bg.png"
+logo_mono_path: "assets/brands/example-corp/logo_mono.png"
+logo_icon_path: ""
+logo_alt_text: "Acme Cloud logo"
+
+# Màu thương hiệu (#RRGGBB) — harmonized theo logo
+brand_primary: "#0F3D66"
+brand_accent: "#22D3EE"
+neutral_dark: "#0B1220"
+neutral_light: "#FFFFFF"
+
+# Typography & quy tắc bố cục logo
+font_family: "Arial"
+contrast_mode: auto          # auto | wcag_aa
+safe_margin_in: 0.55
+logo_clearspace_in: 0.30
+min_logo_height_in: 0.45
+logo_position_by_layout:
+  cover: top-left
+  content: header-right
+  section_divider: hero-center
+  closing_cta: hero-center

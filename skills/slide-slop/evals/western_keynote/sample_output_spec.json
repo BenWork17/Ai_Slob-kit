@@ -1,0 +1,97 @@
+{
+  "style_id": "western-keynote",
+  "aspect_ratio": "16:9",
+  "language": "multi",
+  "output_path": ".anti-slop/output.pptx",
+  "meta": {
+    "title": "Kopiz FlowGuard",
+    "subtitle": "Release compliance in minutes.",
+    "presenter": "Bảo (M4)",
+    "organization": "Kopiz Enterprise",
+    "date_stamp": "2026-12-28"
+  },
+  "slides": [
+    {
+      "index": 1,
+      "section": "Enterprise Pitch 2026",
+      "layout": "cover",
+      "title": "Kopiz FlowGuard",
+      "subtitle": "Governed releases without slowing engineering.",
+      "title_kind": "hero_phrase",
+      "source_citation": "Source: Kopiz Product Office 2026",
+      "speaker_notes": "EN: Open with one clear sentence: engineering teams need fewer release bottlenecks, not more dashboards. VI: Mở đầu bằng một câu rõ ràng: các đội kỹ thuật cần bớt nút thắt phát hành, không cần thêm bảng điều khiển rối rắm."
+    },
+    {
+      "index": 2,
+      "section": "Problem",
+      "layout": "statement",
+      "title": "Reviews stall releases",
+      "title_kind": "hero_phrase",
+      "bullets": [
+        "Teams wait 4.2 days. Manual audits drain engineering."
+      ],
+      "source_citation": "Source: Kopiz Pilot Audit 2026",
+      "speaker_notes": "EN: Name the friction: 4.2 days of average review waiting per release. VI: Nêu rõ nút thắt: trung bình 4.2 ngày chờ kiểm duyệt cho mỗi bản phát hành."
+    },
+    {
+      "index": 3,
+      "section": "Impact",
+      "layout": "hero_metric",
+      "title": "Cut review lead time",
+      "title_kind": "hero_phrase",
+      "hero_metric": {
+        "value": "68%",
+        "label": "faster release reviews"
+      },
+      "source_citation": "Source: Kopiz Pilot Audit 2026",
+      "speaker_notes": "EN: Land on 68% reduction across 72 pilot teams, from 4.2 days to 1.35 days. Pause in silence. VI: Nhấn mạnh mức giảm 68% trên 72 đội thí điểm, từ 4.2 ngày xuống 1.35 ngày. Dừng im lặng 3 giây."
+    },
+    {
+      "index": 4,
+      "section": "Solution",
+      "layout": "pillars",
+      "title": "Three controls, one pipeline",
+      "title_kind": "hero_phrase",
+      "bullets": [
+        "Automated policy checks",
+        "Evidence-linked releases",
+        "Zero manual drift"
+      ],
+      "source_citation": "",
+      "speaker_notes": "EN: Walk left to right across the three pillars: deterministic policy checks, hashed release evidence, and 15-minute cloud drift reconciliation. VI: Đi từ trái sang phải qua ba trụ cột: kiểm tra chính sách tự động, bằng chứng phát hành gắn hash và đối soát lệch cloud mỗi 15 phút."
+    },
+    {
+      "index": 5,
+      "section": "Traction",
+      "layout": "metric_compare",
+      "title": "Proven across 72 teams",
+      "title_kind": "hero_phrase",
+      "metrics": [
+        {
+          "value": "3.4x",
+          "label": "faster audits"
+        },
+        {
+          "value": "$1.8M",
+          "label": "annual cloud savings"
+        },
+        {
+          "value": "99.95%",
+          "label": "platform uptime"
+        }
+      ],
+      "source_citation": "Source: FinOps and SRE Q2 2026",
+      "speaker_notes": "EN: Audits complete 3.4x faster, saving $1.8M annualized across 3 regions at 99.95% uptime. VI: Kiểm toán nhanh gấp 3.4 lần, tiết kiệm 1.8 triệu USD/năm trên 3 vùng với uptime 99.95%."
+    },
+    {
+      "index": 6,
+      "section": "Next Step",
+      "layout": "cta",
+      "title": "Ship compliant releases faster",
+      "subtitle": "Join our 14-day enterprise pilot.",
+      "title_kind": "hero_phrase",
+      "source_citation": "Source: Pilot Playbook 2026",
+      "speaker_notes": "EN: Close with one concrete invite: launch a 14-day pilot and measure baseline release lead time. VI: Kết thúc bằng một lời mời cụ thể: triển khai thí điểm 14 ngày và đo lại thời gian phát hành gốc."
+    }
+  ]
+}

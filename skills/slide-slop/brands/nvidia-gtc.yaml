@@ -1,0 +1,52 @@
+# Brand kit modeled on NVIDIA GTC Keynote & Enterprise Presentation System:
+# Pure black #000000 canvas, modular pods #1A1A1A, crisp 1px #3C3C3C borders,
+# NVIDIA Green #76B900 accent, all-white monochrome logo on dark backgrounds.
+# Replace the PNG paths below with official brand assets before external distribution.
+schema_version: "1.0"
+brand_kit_id: nvidia-gtc
+theme_preset: nvidia-gtc-dark
+sample_reference: "NVIDIA GTC Keynote & Enterprise Presentation System (Pure Black #000000 / Pods #1A1A1A / 1px #3C3C3C / NVIDIA Green #76B900)"
+company_name: "NVIDIA"
+legal_name: "NVIDIA Corporation"
+tagline: "Accelerated computing for governed enterprise releases."
+locale: en
+
+logo_path_dark_bg: "skills/slide-slop/brands/assets/nvidia-gtc/logo_dark_bg.png"
+logo_path_light_bg: "skills/slide-slop/brands/assets/nvidia-gtc/logo_light_bg.png"
+logo_mono_path: "skills/slide-slop/brands/assets/nvidia-gtc/logo_mono.png"
+logo_icon_path: ""
+logo_alt_text: "NVIDIA logo"
+
+brand_primary: "#76B900"
+brand_accent: "#76B900"
+neutral_dark: "#000000"
+neutral_light: "#000000"
+
+font_family: "Arial"
+contrast_mode: wcag_aa
+safe_margin_in: 0.55
+logo_clearspace_in: 0.30
+min_logo_height_in: 0.50
+luminance_threshold: 0.179
+
+logo_position_by_layout:
+  cover: top_left
+  content: top_left
+  section_divider: center
+  closing_cta: top_left
+
+palette:
+  background: "#000000"
+  text: "#FFFFFF"
+  accent: "#76B900"
+  accent_soft: "#1A1A1A"
+  alert: "#FF6B6B"
+  muted: "#B3B3B3"
+  surface: "#1A1A1A"
+  border: "#3C3C3C"
+  bg_dark: "#000000"
+  text_on_dark: "#FFFFFF"
+  muted_on_dark: "#B3B3B3"
+  accent_on_dark: "#76B900"
+  surface_on_dark: "#1A1A1A"
+  border_on_dark: "#3C3C3C"

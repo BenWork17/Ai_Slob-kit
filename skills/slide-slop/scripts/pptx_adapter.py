@@ -212,7 +212,9 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
         sl["images"] = clean_imgs
 
         # Warn on missing citation when required by style
-        if style.get("require_citation") and not sl["source_citation"] and layout in {"table", "chart", "metric_chart"}:
+        if style.get("require_citation") and not sl["source_citation"] and (
+            layout in {"table", "chart", "metric_chart"} or str(layout).startswith("diagram_")
+        ):
             warnings.append(f"slide {idx}: style '{s['style_id']}' requires source_citation")
 
         normalized_slides.append(sl)
@@ -602,6 +604,26 @@ def render_default_slides(prs, spec: dict[str, Any]) -> None:
         draw_header(slide, prs, sl, brand)
         body_top = 1.65
         body_pt = float(lay.get("body_pt", max(14, min(20, brand["min_font_pt"]))))
+
+        layout_name = str(sl.get("layout") or "")
+        if layout_name.startswith("diagram_") or layout_name in {"hero_metric", "statement"}:
+            dg_path = LAYOUTS_DIR / "diagram_engine.py"
+            if dg_path.exists():
+                dg_spec = importlib.util.spec_from_file_location("slide_diagram_engine", dg_path)
+                if dg_spec and dg_spec.loader:
+                    dg = importlib.util.module_from_spec(dg_spec)
+                    dg_spec.loader.exec_module(dg)
+                    bg_hex = str(brand["palette"].get("background", "#FFFFFF")).lstrip("#")
+                    try:
+                        is_dark_bg = (0.299 * int(bg_hex[0:2], 16) + 0.587 * int(bg_hex[2:4], 16) + 0.114 * int(bg_hex[4:6], 16)) < 90
+                    except Exception:
+                        is_dark_bg = False
+                    footer_top = (prs.slide_height / 914400.0) - 0.56
+                    body_h = max(1.8, footer_top - body_top - 0.08)
+                    if dg.render_diagram_body(slide, prs, sl, brand, x_in, body_top, usable_w, body_h, is_dark=is_dark_bg):
+                        draw_footer(slide, prs, sl, meta, brand, total)
+                        set_notes(slide, sl.get("speaker_notes", ""))
+                        continue
 
         if sl.get("table"):
             add_table(slide, x_in, body_top, usable_w, 3.8, sl["table"], brand)

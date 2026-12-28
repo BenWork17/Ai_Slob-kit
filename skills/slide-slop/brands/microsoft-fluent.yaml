@@ -1,0 +1,51 @@
+# Brand kit modeled on Microsoft Fluent Enterprise presentation system:
+# Pure white #FFFFFF canvas, ice surface #F5F7FA, charcoal #1B1A19 text,
+# Communication Blue #0F6CBD accent, Calibri (safe VN/EN), 4-color square logo.
+schema_version: "1.0"
+brand_kit_id: microsoft-fluent
+theme_preset: microsoft-fluent-light
+sample_reference: "Microsoft Fluent Enterprise Presentation System (Pure White #FFFFFF / Ice #F5F7FA / Charcoal #1B1A19 / Communication Blue #0F6CBD)"
+company_name: "Microsoft"
+legal_name: "Microsoft Corporation"
+tagline: "Calm, governed enterprise release operations."
+locale: en
+
+logo_path_dark_bg: "skills/slide-slop/brands/assets/microsoft-fluent/logo_dark_bg.png"
+logo_path_light_bg: "skills/slide-slop/brands/assets/microsoft-fluent/logo_light_bg.png"
+logo_mono_path: "skills/slide-slop/brands/assets/microsoft-fluent/logo_mono.png"
+logo_icon_path: ""
+logo_alt_text: "Microsoft logo"
+
+brand_primary: "#0F6CBD"
+brand_accent: "#0F6CBD"
+neutral_dark: "#111016"
+neutral_light: "#FFFFFF"
+
+font_family: "Calibri"
+contrast_mode: wcag_aa
+safe_margin_in: 0.55
+logo_clearspace_in: 0.30
+min_logo_height_in: 0.50
+luminance_threshold: 0.179
+
+logo_position_by_layout:
+  cover: top_left
+  content: top_left
+  section_divider: center
+  closing_cta: top_left
+
+palette:
+  background: "#FFFFFF"
+  text: "#1B1A19"
+  accent: "#0F6CBD"
+  accent_soft: "#EFF6FC"
+  alert: "#C50F1F"
+  muted: "#605E5C"
+  surface: "#F5F7FA"
+  border: "#E1E6EB"
+  bg_dark: "#111016"
+  text_on_dark: "#FFFFFF"
+  muted_on_dark: "#C8C6C4"
+  accent_on_dark: "#4CC2FF"
+  surface_on_dark: "#1F1E24"
+  border_on_dark: "#3A383F"
