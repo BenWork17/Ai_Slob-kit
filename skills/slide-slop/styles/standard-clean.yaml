@@ -14,3 +14,12 @@ palette:
   accent: "#0E5A54"
   muted: "#6C7480"
 forbidden: ["gradient", "glow", "emoji"]
+layout_defaults:
+  logo_position: "top_right"
+  logo_height_in: 0.42
+  margins: { x_in: 0.65, top_in: 0.35, footer_in: 0.40 }
+  title_pt: 22
+  body_pt: 16
+  show_header_section: true
+  show_footer: true
+  show_page_number: true

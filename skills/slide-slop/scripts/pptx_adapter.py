@@ -140,16 +140,32 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
         logo = None
     brand["logo_path"] = logo
 
-    pos = brand.get("logo_position", "top_right")
-    if pos not in {"top_right", "top_left", "bottom_right", "bottom_left"}:
+    # Layout & placement defaults — priority: user override (spec.brand.*) > style YAML > adapter fallback
+    style_layout = dict(style.get("layout_defaults") or {})
+    style_margins = dict(style_layout.get("margins") or {})
+    valid_logo_pos = {"top_right", "top_left", "bottom_right", "bottom_left", "hidden"}
+    pos = brand.get("logo_position") or style_layout.get("logo_position") or "top_right"
+    if pos not in valid_logo_pos:
+        warnings.append(f"unsupported logo_position '{pos}' -> default 'top_right'")
         pos = "top_right"
     brand["logo_position"] = pos
-    brand.setdefault("logo_height_in", 0.42)
+    brand["logo_height_in"] = float(brand.get("logo_height_in") or style_layout.get("logo_height_in") or 0.42)
+
+    brand["layout"] = {
+        "x_in": float(style_margins.get("x_in", MARGIN_X_IN)),
+        "top_in": float(style_margins.get("top_in", HEADER_TOP_IN)),
+        "footer_in": float(style_margins.get("footer_in", FOOTER_HEIGHT_IN)),
+        "title_pt": float(style_layout.get("title_pt", 22)),
+        "body_pt": float(style_layout.get("body_pt", max(14, min(20, int(style.get("min_font_pt", 14)))))),
+        "show_header_section": bool(style_layout.get("show_header_section", True)),
+        "show_footer": bool(style_layout.get("show_footer", True)),
+    }
 
     if not brand.get("footer_text"):
         parts = [p for p in [meta.get("organization"), meta.get("title")] if p]
         brand["footer_text"] = " · ".join(parts) if parts else "anti-slop-kit"
-    brand.setdefault("show_page_number", True)
+    if "show_page_number" not in brand:
+        brand["show_page_number"] = bool(style_layout.get("show_page_number", True))
 
     # Palette & font resolution (override > style YAML > global default)
     palette = DEFAULT_PALETTE.copy()
@@ -297,21 +313,27 @@ def add_accent_bar(slide, prs, hex_color: str, height_in: float = 0.06) -> None:
 def draw_logo(slide, prs, brand: dict[str, Any]) -> None:
     _, _, _, _, Inches, _ = _require_pptx()
     logo_path = brand.get("logo_path")
-    if not logo_path or not Path(logo_path).exists():
-        return
-    h = Inches(float(brand.get("logo_height_in", 0.42)))
     pos = brand.get("logo_position", "top_right")
-    pic = slide.shapes.add_picture(logo_path, Inches(MARGIN_X_IN), Inches(0.28), height=h)
+    if pos == "hidden" or not logo_path or not Path(logo_path).exists():
+        return
+    lay = brand.get("layout") or {}
+    x_in = float(lay.get("x_in", MARGIN_X_IN))
+    top_in = float(lay.get("top_in", HEADER_TOP_IN))
+    h = Inches(float(brand.get("logo_height_in", 0.42)))
+    pic = slide.shapes.add_picture(logo_path, Inches(x_in), Inches(top_in), height=h)
     w_in = prs.slide_width
     h_in = prs.slide_height
     if pos == "top_right":
-        pic.left = w_in - pic.width - Inches(MARGIN_X_IN)
-        pic.top = Inches(0.26)
+        pic.left = w_in - pic.width - Inches(x_in)
+        pic.top = Inches(max(0.18, top_in - 0.08))
+    elif pos == "top_left":
+        pic.left = Inches(x_in)
+        pic.top = Inches(max(0.18, top_in - 0.08))
     elif pos == "bottom_right":
-        pic.left = w_in - pic.width - Inches(MARGIN_X_IN)
+        pic.left = w_in - pic.width - Inches(x_in)
         pic.top = h_in - pic.height - Inches(0.18)
     elif pos == "bottom_left":
-        pic.left = Inches(MARGIN_X_IN)
+        pic.left = Inches(x_in)
         pic.top = h_in - pic.height - Inches(0.18)
 
 
@@ -375,33 +397,46 @@ def add_bullets(slide, left_in: float, top_in: float, width_in: float, height_in
 def draw_header(slide, prs, slide_data: dict[str, Any], brand: dict[str, Any]) -> None:
     palette = brand["palette"]
     font = brand["font_family"]
+    lay = brand.get("layout") or {}
+    x_in = float(lay.get("x_in", MARGIN_X_IN))
+    top_in = float(lay.get("top_in", HEADER_TOP_IN))
     w_in = prs.slide_width / 914400.0
-    usable_w = w_in - 2 * MARGIN_X_IN
-    if slide_data.get("section"):
-        add_textbox(slide, MARGIN_X_IN, HEADER_TOP_IN, usable_w - 1.2, 0.3,
+    usable_w = w_in - 2 * x_in
+    has_top_logo = bool(brand.get("logo_path")) and brand.get("logo_position") in {"top_left", "top_right"}
+    logo_offset = 1.2 if has_top_logo else 0.0
+    title_x = x_in + (logo_offset if has_top_logo and brand.get("logo_position") == "top_left" else 0.0)
+    if lay.get("show_header_section", True) and slide_data.get("section"):
+        add_textbox(slide, title_x, top_in, usable_w - logo_offset, 0.3,
                     slide_data["section"].upper(), font, 10, palette["accent"], bold=True)
-    title_top = 0.65 if slide_data.get("section") else HEADER_TOP_IN + 0.08
-    title_pt = 26 if slide_data.get("title_kind") == "hero_phrase" else 22
-    add_textbox(slide, MARGIN_X_IN, title_top, usable_w - (1.2 if brand.get("logo_path") else 0),
+        title_top = top_in + 0.30
+    else:
+        title_top = top_in + 0.06
+    title_pt = float(lay.get("title_pt", 26 if slide_data.get("title_kind") == "hero_phrase" else 22))
+    add_textbox(slide, title_x, title_top, usable_w - logo_offset,
                 0.78, slide_data["title"], font, title_pt, palette["text"], bold=True)
     draw_logo(slide, prs, brand)
 
 
 def draw_footer(slide, prs, slide_data: dict[str, Any], meta: dict[str, Any],
                 brand: dict[str, Any], total_slides: int) -> None:
+    lay = brand.get("layout") or {}
+    if not lay.get("show_footer", True):
+        return
     palette = brand["palette"]
     font = brand["font_family"]
+    x_in = float(lay.get("x_in", MARGIN_X_IN))
+    footer_h = float(lay.get("footer_in", FOOTER_HEIGHT_IN))
     w_in = prs.slide_width / 914400.0
     h_in = prs.slide_height / 914400.0
-    top = h_in - FOOTER_HEIGHT_IN - 0.12
+    top = h_in - footer_h - 0.12
     left_parts = [p for p in [slide_data.get("source_citation") or brand.get("footer_text"), meta.get("date_stamp")] if p]
-    add_textbox(slide, MARGIN_X_IN, top, w_in - 2.4, 0.3,
+    add_textbox(slide, x_in, top, w_in - 2.4, 0.3,
                 " | ".join(left_parts), font, 9, palette["muted"])
     if brand.get("show_page_number", True):
         right_label = f"{slide_data['index']} / {total_slides}"
         if meta.get("confidential_label"):
             right_label = f"{meta['confidential_label']}  ·  {right_label}"
-        add_textbox(slide, w_in - 2.4, top, 2.4 - MARGIN_X_IN, 0.3,
+        add_textbox(slide, w_in - 2.4, top, 2.4 - x_in, 0.3,
                     right_label, font, 9, palette["muted"], align="right")
 
 
@@ -539,8 +574,10 @@ def render_default_slides(prs, spec: dict[str, Any]) -> None:
     meta = spec["meta"]
     palette = brand["palette"]
     font = brand["font_family"]
+    lay = brand.get("layout") or {}
+    x_in = float(lay.get("x_in", MARGIN_X_IN))
     w_in = prs.slide_width / 914400.0
-    usable_w = w_in - 2 * MARGIN_X_IN
+    usable_w = w_in - 2 * x_in
     total = len(spec["slides"])
 
     for sl in spec["slides"]:
@@ -550,45 +587,45 @@ def render_default_slides(prs, spec: dict[str, Any]) -> None:
 
         if sl["layout"] == "cover":
             draw_logo(slide, prs, brand)
-            add_textbox(slide, MARGIN_X_IN, 2.2, usable_w, 1.3,
+            add_textbox(slide, x_in, 2.2, usable_w, 1.3,
                         sl["title"], font, 36, palette["text"], bold=True)
             sub = sl.get("subtitle") or meta.get("subtitle")
             if sub:
-                add_textbox(slide, MARGIN_X_IN, 3.6, usable_w, 0.6,
+                add_textbox(slide, x_in, 3.6, usable_w, 0.6,
                             sub, font, 18, palette["muted"])
             info = " · ".join(p for p in [meta.get("presenter"), meta.get("organization"), meta.get("date_stamp")] if p)
             if info:
-                add_textbox(slide, MARGIN_X_IN, 4.7, usable_w, 0.4, info, font, 13, palette["accent"])
+                add_textbox(slide, x_in, 4.7, usable_w, 0.4, info, font, 13, palette["accent"])
             set_notes(slide, sl.get("speaker_notes", ""))
             continue
 
         draw_header(slide, prs, sl, brand)
         body_top = 1.65
-        body_pt = max(14, min(20, brand["min_font_pt"]))
+        body_pt = float(lay.get("body_pt", max(14, min(20, brand["min_font_pt"]))))
 
         if sl.get("table"):
-            add_table(slide, MARGIN_X_IN, body_top, usable_w, 3.8, sl["table"], brand)
+            add_table(slide, x_in, body_top, usable_w, 3.8, sl["table"], brand)
         elif sl.get("chart") and sl.get("hero_metric"):
             hm = sl["hero_metric"]
-            add_textbox(slide, MARGIN_X_IN, body_top + 0.4, 4.2, 1.0,
+            add_textbox(slide, x_in, body_top + 0.4, 4.2, 1.0,
                         str(hm.get("value", "")), font, 48, palette["accent"], bold=True)
-            add_textbox(slide, MARGIN_X_IN, body_top + 1.45, 4.2, 0.5,
+            add_textbox(slide, x_in, body_top + 1.45, 4.2, 0.5,
                         str(hm.get("label", "")), font, 14, palette["muted"])
             if sl.get("bullets"):
-                add_bullets(slide, MARGIN_X_IN, body_top + 2.15, 4.5, 2.4, sl["bullets"], font, 14, palette["text"])
-            add_bar_chart(slide, MARGIN_X_IN + 5.0, body_top, usable_w - 5.0, 4.2, sl["chart"], brand)
+                add_bullets(slide, x_in, body_top + 2.15, 4.5, 2.4, sl["bullets"], font, 14, palette["text"])
+            add_bar_chart(slide, x_in + 5.0, body_top, usable_w - 5.0, 4.2, sl["chart"], brand)
         elif sl.get("chart"):
-            add_bar_chart(slide, MARGIN_X_IN, body_top, usable_w, 4.4, sl["chart"], brand)
+            add_bar_chart(slide, x_in, body_top, usable_w, 4.4, sl["chart"], brand)
         elif sl.get("math_png_path") and Path(sl["math_png_path"]).exists():
-            add_image_safe(slide, MARGIN_X_IN, body_top + 0.5, usable_w * 0.46, 2.2,
+            add_image_safe(slide, x_in, body_top + 0.5, usable_w * 0.46, 2.2,
                            {"path": sl["math_png_path"], "caption": "Equation"}, brand)
-            add_bullets(slide, MARGIN_X_IN + usable_w * 0.52, body_top + 0.2,
+            add_bullets(slide, x_in + usable_w * 0.52, body_top + 0.2,
                         usable_w * 0.48, 4.0, sl["bullets"], font, body_pt, palette["text"])
         elif sl.get("bullets"):
-            add_bullets(slide, MARGIN_X_IN, body_top, usable_w, 4.5, sl["bullets"], font, body_pt, palette["text"])
+            add_bullets(slide, x_in, body_top, usable_w, 4.5, sl["bullets"], font, body_pt, palette["text"])
 
         if sl.get("images") and not sl.get("math_png_path"):
-            add_image_safe(slide, MARGIN_X_IN, body_top + 3.2, 3.6, 1.7, sl["images"][0], brand)
+            add_image_safe(slide, x_in, body_top + 3.2, 3.6, 1.7, sl["images"][0], brand)
 
         draw_footer(slide, prs, sl, meta, brand, total)
         set_notes(slide, sl.get("speaker_notes", ""))

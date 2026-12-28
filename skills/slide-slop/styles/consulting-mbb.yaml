@@ -17,3 +17,12 @@ palette:
   muted: "#6B7280"
 max_seconds_per_slide: 60
 forbidden: ["gradient", "glow", "emoji", "clip_art", "3d_shapes"]
+layout_defaults:
+  logo_position: "bottom_right"
+  logo_height_in: 0.34
+  margins: { x_in: 0.55, top_in: 0.30, footer_in: 0.38 }
+  title_pt: 18
+  body_pt: 12
+  show_header_section: true
+  show_footer: true
+  show_page_number: true

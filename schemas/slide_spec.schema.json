@@ -25,7 +25,7 @@
       "properties": {
         "template_pptx": { "type": ["string", "null"], "default": null },
         "logo_path": { "type": ["string", "null"], "default": null },
-        "logo_position": { "type": "string", "enum": ["top_right", "top_left", "bottom_right", "bottom_left"], "default": "top_right" },
+        "logo_position": { "type": "string", "enum": ["top_right", "top_left", "bottom_right", "bottom_left", "hidden"], "default": "top_right" },
         "logo_height_in": { "type": "number", "default": 0.42 },
         "footer_text": { "type": "string", "default": "" },
         "show_page_number": { "type": "boolean", "default": true },

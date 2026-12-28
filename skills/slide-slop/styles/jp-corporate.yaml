@@ -17,3 +17,12 @@ palette:
   muted: "#64748B"
 tone: "taigen-dome / polite keigo"
 forbidden: ["gradient", "glow", "emoji", "cartoon_icons"]
+layout_defaults:
+  logo_position: "top_right"
+  logo_height_in: 0.38
+  margins: { x_in: 0.48, top_in: 0.30, footer_in: 0.42 }
+  title_pt: 20
+  body_pt: 12
+  show_header_section: true
+  show_footer: true
+  show_page_number: true

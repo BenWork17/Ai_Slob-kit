@@ -17,3 +17,12 @@ palette:
   muted: "#5A6577"
 layout_preference: "two_column_math_intuition"
 forbidden: ["gradient", "glow", "emoji", "raw_latex"]
+layout_defaults:
+  logo_position: "top_left"
+  logo_height_in: 0.44
+  margins: { x_in: 0.65, top_in: 0.35, footer_in: 0.42 }
+  title_pt: 24
+  body_pt: 20
+  show_header_section: true
+  show_footer: true
+  show_page_number: true

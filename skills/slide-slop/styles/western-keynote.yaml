@@ -15,3 +15,12 @@ palette:
   accent: "#38BDF8"
   muted: "#9CA3AF"
 forbidden: ["gradient", "glow", "emoji", "paragraphs"]
+layout_defaults:
+  logo_position: "hidden"
+  logo_height_in: 0.36
+  margins: { x_in: 0.90, top_in: 0.55, footer_in: 0.30 }
+  title_pt: 44
+  body_pt: 30
+  show_header_section: false
+  show_footer: false
+  show_page_number: false
