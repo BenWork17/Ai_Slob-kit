@@ -2,30 +2,75 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Slide Specification (PPTX primary + HTML preview)",
   "type": "object",
-  "required": ["style_id", "aspect_ratio", "slides"],
+  "required": ["slides"],
   "properties": {
-    "style_id": { "type": "string" },
+    "style_id": { "type": "string", "default": "standard-clean" },
     "aspect_ratio": { "type": "string", "enum": ["16:9", "4:3"], "default": "16:9" },
     "language": { "type": "string", "enum": ["vi", "en", "ja", "multi"], "default": "vi" },
+    "output_path": { "type": "string", "default": ".anti-slop/output.pptx" },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "default": "Untitled Presentation" },
+        "subtitle": { "type": "string", "default": "" },
+        "presenter": { "type": "string", "default": "" },
+        "organization": { "type": "string", "default": "" },
+        "date_stamp": { "type": "string", "default": "" },
+        "confidential_label": { "type": "string", "default": "" }
+      },
+      "default": {}
+    },
+    "brand": {
+      "type": "object",
+      "properties": {
+        "template_pptx": { "type": ["string", "null"], "default": null },
+        "logo_path": { "type": ["string", "null"], "default": null },
+        "logo_position": { "type": "string", "enum": ["top_right", "top_left", "bottom_right", "bottom_left"], "default": "top_right" },
+        "logo_height_in": { "type": "number", "default": 0.42 },
+        "footer_text": { "type": "string", "default": "" },
+        "show_page_number": { "type": "boolean", "default": true },
+        "font_override": { "type": ["string", "null"], "default": null },
+        "palette_override": { "type": "object", "default": {} }
+      },
+      "default": {}
+    },
     "slides": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["index", "layout", "title"],
+        "required": ["title"],
         "properties": {
           "index": { "type": "integer", "minimum": 1 },
-          "section": { "type": "string" },
-          "layout": { "type": "string" },
+          "section": { "type": "string", "default": "" },
+          "layout": { "type": "string", "default": "bullets" },
           "title": { "type": "string" },
+          "subtitle": { "type": "string", "default": "" },
           "title_kind": { "type": "string", "enum": ["action_title", "topic_title", "hero_phrase"], "default": "topic_title" },
-          "bullets": { "type": "array", "items": { "type": "string" } },
+          "bullets": { "type": "array", "items": { "type": "string" }, "default": [] },
           "hero_metric": { "type": "object" },
           "math_latex": { "type": "string" },
+          "math_png_path": { "type": "string" },
           "chart": { "type": "object" },
           "table": { "type": "object" },
-          "source_citation": { "type": "string" },
-          "speaker_notes": { "type": "string" },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path"],
+              "properties": {
+                "path": { "type": "string" },
+                "caption": { "type": "string", "default": "" },
+                "fit": { "type": "string", "enum": ["contain", "cover"], "default": "contain" }
+              }
+            },
+            "default": []
+          },
+          "callout": { "type": "string", "default": "" },
+          "code_block": { "type": "string", "default": "" },
+          "quote": { "type": "object" },
+          "source_citation": { "type": "string", "default": "" },
+          "speaker_notes": { "type": "string", "default": "" },
           "max_chars": { "type": "integer" },
           "is_appendix": { "type": "boolean", "default": false }
         }

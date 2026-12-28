@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import hashlib
+from pathlib import Path
 from typing import Any
 
 DEFAULT_CATEGORY_CAPS = {
@@ -15,10 +17,20 @@ DEFAULT_CATEGORY_CAPS = {
 }
 
 
+def compute_file_sha256(file_path: str | Path) -> str:
+    """Return hex SHA-256 hash so Slop Score reports bind to exact output bytes."""
+    h = hashlib.sha256()
+    with Path(file_path).open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def compute_score(
     findings: list[dict[str, Any]],
     judge_scores: dict[str, int] | None = None,
     category_caps: dict[str, int] | None = None,
+    target_file: str | Path | None = None,
 ) -> dict[str, Any]:
     caps = category_caps or DEFAULT_CATEGORY_CAPS
     penalties_by_cat: dict[str, float] = defaultdict(float)
@@ -59,7 +71,7 @@ def compute_score(
     else:
         verdict = "READY"
 
-    return {
+    result = {
         "final_score": final,
         "raw_score": raw,
         "script_score": round(script_score, 1),
@@ -68,3 +80,6 @@ def compute_score(
         "gate_reasons": gate_reasons,
         "verdict": verdict,
     }
+    if target_file and Path(target_file).exists():
+        result["target_sha256"] = compute_file_sha256(target_file)
+    return result
