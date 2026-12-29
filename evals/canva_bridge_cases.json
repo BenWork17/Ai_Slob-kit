@@ -1,0 +1,168 @@
+{
+  "mock_brand_templates": [
+    {
+      "id": "BT_PITCH_01",
+      "title": "Startup Investor Pitch Deck - Minimal Keynote",
+      "description": "Minimal keynote seed investor pitch deck for startups and product launches",
+      "design_type": "presentation",
+      "dataset": "non_empty",
+      "fields": [
+        {"name": "headline", "type": "text"},
+        {"name": "traction_metric", "type": "text"},
+        {"name": "chart_1", "type": "chart"}
+      ],
+      "brand_kit_id": "BK_KAOPIZ"
+    },
+    {
+      "id": "BT_FIN_02",
+      "title": "Executive KPI Dashboard & Quarterly Financial Review",
+      "description": "Board executive briefing deck for revenue profit margin cashflow KPI dashboard report",
+      "design_type": "presentation",
+      "dataset": "non_empty",
+      "fields": [
+        {"name": "deck_title", "type": "text"},
+        {"name": "deck_subtitle", "type": "text"},
+        {"name": "presenter", "type": "text"},
+        {"name": "kpi_1_value", "type": "text"},
+        {"name": "kpi_1_label", "type": "text"},
+        {"name": "chart_1", "type": "chart"},
+        {"name": "hero_image", "type": "image"},
+        {"name": "cta", "type": "text"}
+      ],
+      "brand_kit_id": "BK_KAOPIZ"
+    },
+    {
+      "id": "BT_ACAD_03",
+      "title": "Academic Thesis Defense Template",
+      "description": "Research seminar scientific conference defense presentation with beamer clarity",
+      "design_type": "presentation",
+      "dataset": "empty",
+      "fields": [],
+      "brand_kit_id": "BK_KAOPIZ"
+    },
+    {
+      "id": "BT_IRRELEVANT",
+      "title": "Wedding Invitation Floral Poster",
+      "description": "Rustic floral celebration invitation card",
+      "design_type": "presentation",
+      "dataset": "empty",
+      "fields": []
+    }
+  ],
+  "mock_designs": [
+    {
+      "id": "D_ARCH_01",
+      "title": "Software Architecture Review Presentation",
+      "description": "Technical roadmap microservices system design engineering architecture deck",
+      "design_type": "presentation"
+    }
+  ],
+  "mock_brand_kits": [
+    {"id": "BK_KAOPIZ", "name": "Kaopiz Brand Kit"}
+  ],
+  "mock_template_dataset": {
+    "fields": [
+      {"name": "deck_title", "type": "text"},
+      {"name": "deck_subtitle", "type": "text"},
+      {"name": "presenter", "type": "text"},
+      {"name": "kpi_1_value", "type": "text"},
+      {"name": "kpi_1_label", "type": "text"},
+      {"name": "chart_1", "type": "chart"},
+      {"name": "hero_image", "type": "image"},
+      {"name": "cta", "type": "text"}
+    ]
+  },
+  "sample_slide_spec": {
+    "style_id": "standard-clean",
+    "aspect_ratio": "16:9",
+    "language": "vi",
+    "meta": {
+      "title": "Báo cáo KPI Quý 4",
+      "subtitle": "Tăng trưởng doanh thu và tối ưu biên lợi nhuận",
+      "presenter": "Nguyễn Văn A",
+      "organization": "Kaopiz",
+      "date_stamp": "2026-12-29"
+    },
+    "template": {
+      "source": "canva_brand_template",
+      "canva_template_id": "BT_FIN_02",
+      "brand_kit_id": "BK_KAOPIZ",
+      "match_score": 0.89,
+      "match_reasons": ["semantic=0.90", "readiness=1.00"],
+      "surface_mode": "light"
+    },
+    "slides": [
+      {
+        "index": 1,
+        "title": "Tăng trưởng doanh thu 25%",
+        "subtitle": "Kết quả tài chính Q4/2026",
+        "hero_metric": {"value": "18,5%", "label": "Biên lợi nhuận ròng"},
+        "bullets": [
+          "Doanh thu đạt 1,240 tỷ VND, tăng 25% so với cùng kỳ",
+          "Dòng tiền vận hành dương liên tục 4 quý"
+        ],
+        "chart": {
+          "labels": ["Q1", "Q2", "Q3", "Q4"],
+          "values": [210, 280, 350, 400],
+          "unit": "tỷ VND"
+        },
+        "source_citation": "Báo cáo tài chính nội bộ Q4/2026"
+      },
+      {
+        "index": 2,
+        "title": "Chiến lược mở rộng năm 2027",
+        "bullets": [
+          "Mở rộng 3 thị trường Đông Nam Á",
+          "Tối ưu chi phí hạ tầng 12%"
+        ],
+        "callout": "Giữ vững biên lợi nhuận 18,5%",
+        "source_citation": "Kế hoạch kinh doanh 2027"
+      }
+    ]
+  },
+  "mock_read_design_ok": {
+    "design_id": "D_FIN_999",
+    "url": "https://www.canva.com/design/D_FIN_999/edit",
+    "pages": [
+      {
+        "page_id": "p1",
+        "elements": [
+          {"text": "Báo cáo KPI Quý 4"},
+          {"text": "Tăng trưởng doanh thu 25%"},
+          {"text": "Kết quả tài chính Q4/2026"},
+          {"text": "18,5% Biên lợi nhuận ròng"},
+          {"text": "Doanh thu đạt 1,240 tỷ VND, tăng 25% so với cùng kỳ"},
+          {"text": "Dòng tiền vận hành dương liên tục 4 quý"},
+          {"text": "Q1: 210 | Q2: 280 | Q3: 350 | Q4: 400 tỷ VND"},
+          {"text": "Báo cáo tài chính nội bộ Q4/2026"}
+        ]
+      },
+      {
+        "page_id": "p2",
+        "elements": [
+          {"text": "Chiến lược mở rộng năm 2027"},
+          {"text": "Mở rộng 3 thị trường Đông Nam Á"},
+          {"text": "Tối ưu chi phí hạ tầng 12%"},
+          {"text": "Giữ vững biên lợi nhuận 18,5%"},
+          {"text": "Kế hoạch kinh doanh 2027"}
+        ]
+      }
+    ]
+  },
+  "mock_read_design_corrupted": {
+    "design_id": "D_FIN_BAD",
+    "url": "https://www.canva.com/design/D_FIN_BAD/edit",
+    "pages": [
+      {
+        "page_id": "p1",
+        "elements": [
+          {"text": "Báo cáo KPI Quý 4"},
+          {"text": "Tăng trưởng doanh thu"},
+          {"text": "Doanh thu đạt 1,420 tỷ VND"},
+          {"text": "Lorem ipsum dolor sit amet"},
+          {"text": "Trong bối cảnh hiện nay, giải pháp game-changing 🚀"}
+        ]
+      }
+    ]
+  }
+}

@@ -1,14 +1,23 @@
 ---
 name: slide-slop
-description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX primary (python-pptx) with HTML preview, Mermaid-primary diagram IR + native diagram compiler, mid-process clarification gate, anti-fabrication enforcement, and 5 distinct styles via style-router.
+description: Prevent (GUARD) and fix (FIX) AI slop in presentations — content-driven template routing (Canva-first via Canva MCP Brand Templates/Designs/AI create-design + local archetype fallback), PPTX primary (python-pptx) with HTML preview (`html/`), Mermaid-primary diagram IR + native diagram compiler, PDF-to-HTML conversion, template extraction (`.pptx`/`.potx`/`.pdf`/image), mid-process clarification gate, anti-fabrication enforcement, and 5 distinct styles via style-router.
 ---
 
-# Slide Slop (`pptx` chính + `html` phụ)
+# Slide Slop (`pptx` chính + `html` phụ + Canva MCP)
 
 > Quy ước đường dẫn: các đường dẫn trong file này tính từ **repo root** (trừ khi ghi rõ `skill dir`).
 
+## Triết lý: Chống AI Slop — Không Khóa Sáng Tạo
+
+Anti-slop là lớp **guardrail chất lượng** (chống bịa số/nguồn, chống câu sáo rỗng, cấm gradient tím/3D/emoji spam, chống tràn chữ/placeholder sót, giữ mạch lạc và tương phản đạt chuẩn), **không phải** khuôn ép mọi bài trình bày vào một template duy nhất. Mỗi nội dung phải được định tuyến đến template/archetype phù hợp nhất:
+- **Canva-first**: có Canva MCP → tìm Brand Templates / Designs / Brand Kits bằng `template_matcher.py`, chấm điểm theo rubric nội dung; không có template sẵn khớp → dùng `create-design` (AI tạo bố cục mới theo `outline` + `brand_kit_id` + `references`).
+- **Dynamic Local fallback**: khi Canva chưa kết nối hoặc cần file `.pptx`/`.html` offline → chọn đúng archetype/style theo nội dung qua `templates/archetypes.yaml` (không âm thầm ép về `standard-clean`).
+- **Quyết định**: tự chọn top-1 nếu `score >= 0.70` và `margin >= 0.15`; chỉ dừng hỏi (`DISAMBIGUATE`) khi top 2–3 sát nhau hoặc nội dung mơ hồ.
+
 ## Load Scope (Progressive Disclosure)
-- **Chỉ đọc khi chạy:** `.anti-slop/routing_plan.json`, `skills/slide-slop/references/base_rules.yaml`, `contracts/global_anti_slop.yaml`, **đúng 1 file** `skills/slide-slop/styles/<style_id>.yaml` được chọn, và layout/adapter tương ứng (`skills/slide-slop/layouts/<layout>.py`, `skills/slide-slop/scripts/*.py`).
+- **Chỉ đọc khi chạy:** `.anti-slop/routing_plan.json`, `skills/slide-slop/references/base_rules.yaml`, `contracts/global_anti_slop.yaml`, **đúng 1 file** `skills/slide-slop/styles/<style_id>.yaml` (*hoặc* 1 template Canva + `references/canva_template_routing.md`), và layout/adapter tương ứng (`skills/slide-slop/layouts/<layout>.py`, `skills/slide-slop/scripts/*.py`, `skills/slide-slop/html/*.py`).
+- **Đọc khi có Canva (`--template-source auto|canva`, có Canva MCP tools, hoặc người dùng đưa URL/ID Canva):** `skills/slide-slop/references/canva_template_routing.md`, `skills/slide-slop/templates/archetypes.yaml`, `.anti-slop/content_profile.json`, `.anti-slop/template_selection.json`, `schemas/template_selection.schema.json`.
+- **Đọc khi build/verify Canva payload:** `.anti-slop/canva_payload.json`, `.anti-slop/canva_read_design.json`, `.anti-slop/canva_verify_report.json`.
 - **Đọc khi input độ phức tạp cao / yêu cầu vẽ biểu đồ-sơ đồ / chạy `diagram_planner.py` hoặc `mermaid_adapter.py`:** `skills/slide-slop/references/diagram_chart_rules.yaml` và `skills/slide-slop/references/diagram_kits_customization.md`.
 - **Đọc khi chuyển PDF slide sang HTML:** `skills/slide-slop/references/pdf_to_html_rules.md`. Dùng nhánh PDF bên dưới, không dùng trình FIX `.pptx` hay tự tạo lại sơ đồ từ ảnh PDF.
 - **Đọc khi xuất `html` / `both`:** `skills/slide-slop/references/html_preview_rules.md` để chọn visual, chia vùng 16:9 và kiểm tra anti-slop trước khi render.
@@ -23,19 +32,25 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 1. **Cổng `style-router` bắt buộc (ưu tiên `prompt người dùng > layout > default`):**
    - Đọc `.anti-slop/routing_plan.json`. Nếu chưa có file, hoặc `status != "ROUTED"` (`NEEDS_INPUT` / `DISAMBIGUATE`), hoặc người dùng vừa đổi yêu cầu/phong cách → **gọi `skills/style-router/SKILL.md` trước** (`core/route_request.py --validate`).
    - Khi router trả `NEEDS_INPUT` hoặc `DISAMBIGUATE` (`retry_required: true`), dừng hỏi người dùng rồi **gọi lại router** với thông tin đã bổ sung; không tự chọn phong cách thay người dùng.
-2. Chỉ sau khi `status == "ROUTED"`: nạp `skills/slide-slop/references/base_rules.yaml` và đúng 1 `style_file` được chọn trong `skills/slide-slop/styles/`. Khi render, giữ đúng thứ tự ưu tiên cấu hình: **prompt người dùng / `spec` override > layout (`style_file`) > default**.
-3. Kiểm tra output phiên trước (nếu có): `.anti-slop/diagram_plan.json`, `.anti-slop/clarifications.json`, `.anti-slop/anti_fab_report.json`.
-4. **Hỏi nền khi set up brand/deck mới (bắt buộc nếu chưa có `surface_mode`):** hỏi rõ người dùng muốn **nền sáng (`light`)**, **nền tối (`dark`)**, hay **kết hợp (`mixed`: cover/closing tối, nội dung sáng)** — không tự đoán; ghi câu trả lời vào `surface_mode` trong `brand_kit.yaml` / `brand` block (hoặc dùng `/ask_question`). Nếu người dùng chưa yêu cầu đổi màu nền khi chạy `western-keynote` thuần, giữ mặc định nền tối `#0B0D10`.
+   - **Với slide mới cần template theo nội dung / dùng Canva:** gọi router kèm `--template-source auto` (hoặc `canva` / `local`) để bật Content Profile + Template Selection (`core/route_request.py --output slide --template-source auto --brief ... --out .anti-slop/routing_plan.json --out-selection .anti-slop/template_selection.json`):
+     * Nếu người dùng truyền `canva_url` / `canva_template_id` / `canva_design_id` → dùng trực tiếp trong `.anti-slop/template_selection.json` (resolve shortlink nếu cần) và bỏ qua tìm kiếm lại.
+     * Nếu Canva MCP tools khả dụng và `template_source != local` → thực hiện Canva Discovery (`list-brand-kits` nếu cần, `search-brand-templates` với `design_types: ["presentation"]`, `search-designs`) rồi chạy `skills/slide-slop/scripts/template_matcher.py rank-canva` theo `references/canva_template_routing.md`. `SELECTED` → dùng template đã chọn (`autofill-design` nếu có dataset fields; `create-design-from-brand-template` nếu không); `DISAMBIGUATE` → hỏi top 2–3; `NO_MATCH` → Canva AI `create-design` với `brief` + `format` + `outline` + `brand_kit_id` + `references[]`.
+     * Nếu Canva MCP không khả dụng hoặc `template_source == local` → dùng `skills/slide-slop/scripts/template_matcher.py match-local` (`templates/archetypes.yaml`); **không** tự động ép về `standard-clean` khi nội dung khớp archetype khác.
+2. Chỉ sau khi `status == "ROUTED"`: nạp `skills/slide-slop/references/base_rules.yaml` và đúng 1 `style_file`/archetype được chọn trong `skills/slide-slop/styles/` (hoặc template Canva đã chốt). Khi render, giữ đúng thứ tự ưu tiên cấu hình: **prompt người dùng / `spec` override > layout (`style_file`) > default**.
+3. Kiểm tra output phiên trước (nếu có): `.anti-slop/diagram_plan.json`, `.anti-slop/clarifications.json`, `.anti-slop/anti_fab_report.json`, `.anti-slop/canva_verify_report.json`.
+4. **Hỏi nền khi set up brand/deck mới (bắt buộc nếu chưa có `surface_mode`):** hỏi rõ người dùng muốn **nền sáng (`light`)**, **nền tối (`dark`)**, hay **kết hợp (`mixed`: cover/closing tối, nội dung sáng)** — không tự đoán; ghi câu trả lời vào `surface_mode` trong `brand_kit.yaml` / `brand` / `template` block (hoặc dùng `/ask_question`). Nếu người dùng chưa yêu cầu đổi màu nền khi chạy `western-keynote` thuần, giữ mặc định nền tối `#0B0D10`.
 
 ## Input bắt buộc
-- `mode`: `GUARD` (tạo mới từ `source_content` / `brief`) hoặc `FIX` (sửa `target_path` `.pptx`/`.html`).
+- `mode`: `GUARD` (tạo mới từ `source_content` / `brief`) hoặc `FIX` (sửa `target_path` `.pptx`/`.html` hoặc Canva design).
 - `source_content` / `brief` / `target_path`: nội dung nguồn để trích dữ liệu (tuyệt đối không tự thêm số ngoài nguồn). Có thể chứa block ` ```mermaid ` hoặc là file `.mmd` (kit chính Mermaid IR).
-- `output_format`: mặc định `pptx` (tùy chọn `html` hoặc `both`).
+- `output_format`: mặc định `pptx` (tùy chọn `html`, `both`, hoặc `canva`).
 - `evidence_dir`: tùy chọn (nếu có sẽ đối chiếu số liệu thật; không có gắn `UNVERIFIED`, cấm giả làm `VERIFIED`).
 - `diagram_policy`: tùy chọn `auto` (mặc định: input điểm >= 45 tự xét vẽ biểu đồ/sơ đồ) | `off` | `force`.
 - `requested_visual` / `want_chart`: tùy chọn khi người dùng yêu cầu rõ loại hình (vd `horizontal_bar`, `vertical_bar`, `timeline`, `pipeline`, `funnel`, `matrix_2x2`, `flywheel`, `pillars`, `table`).
 - `brand` / `brand_kit_path`: tùy chọn (mở khóa `brands/<company>.yaml` cho slide doanh nghiệp có logo).
-- `template_source` / `template_pptx` + `template_mode`: tùy chọn khi người dùng cung cấp file template mẫu (`.pptx`, `.potx`, `.pdf`, `.png`/`.jpg`) — chọn 1 trong 3 chế độ `exact` (giữ nguyên Slide Master / nền gốc) | `hybrid` *(mặc định: giữ khung nhận diện & vùng an toàn, dựng thân nội dung anti-slop)* | `tokens_only` (chỉ trích màu/font, không sao chép nền/logo bản quyền).
+- `canva_template_id` / `canva_design_id` / `canva_url` / `brand_kit_id`: tùy chọn khi dùng Canva.
+- `template_pptx` / `brand.template_source` + `template_mode`: tùy chọn khi người dùng cung cấp **file template mẫu** (`.pptx`, `.potx`, `.pdf`, `.png`/`.jpg`) — chọn 1 trong 3 chế độ `exact` (giữ nguyên Slide Master / nền gốc) | `hybrid` *(mặc định: giữ khung nhận diện & vùng an toàn, dựng thân nội dung anti-slop)* | `tokens_only` (chỉ trích màu/font, không sao chép nền/logo bản quyền).
+- `--template-source` / `request.template_source` (giá trị `auto` | `canva` | `local`): tùy chọn cho **routing template theo nội dung** (khuyên dùng `auto` cho slide mới — Canva-first + local archetype fallback; tách biệt với file mẫu `template_pptx` ở trên).
 - `surface_mode`: tùy chọn `light` | `dark` | `mixed` | `auto` (khi set up brand/deck mới mà thiếu → **hỏi người dùng chọn nền sáng hay nền tối trước khi render**; giá trị `ask` trong template nghĩa là chưa hỏi).
 
 ## Workflow PDF → HTML
@@ -52,7 +67,18 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
        --out-profile .anti-slop/template_profile.json
      ```
    - Nếu người dùng chưa nêu rõ mức giữ template → hỏi chọn `hybrid` (khuyên dùng), `exact`, hay `tokens_only`. Truyền `brand.template_profile` (hoặc dùng `--inject-spec`) vào `slide_spec.json`.
-1. **Complexity & Diagram Gate (input độ phức tạp cao — kit chính Mermaid IR):**
+1. **Template Selection Gate cho slide mới (nội dung → template, không rập khuôn):**
+   - Chạy `python skills/slide-slop/scripts/template_matcher.py profile ...` → `.anti-slop/content_profile.json` (hoặc dùng kết quả từ `route_request.py --template-source auto`).
+   - **Nhánh Canva-first** (khi Canva MCP khả dụng và `template_source != local`):
+     * Nếu đã có Canva URL/ID → dùng trực tiếp (resolve shortlink nếu cần).
+     * Ngược lại gọi `search-brand-templates` (`design_types: ["presentation"]`, `dataset: "non_empty"` rồi fallback `"any"`) và/hoặc `search-designs` (`design_types: ["presentation"]`) theo `content_profile.canva_search_queries`, lưu JSON kết quả rồi chạy `template_matcher.py rank-canva` → `.anti-slop/template_selection.json`.
+     * `SELECTED` → dùng template đã chọn (`autofill-design` nếu có dataset fields; `create-design-from-brand-template` nếu không).
+     * `DISAMBIGUATE` → dừng hỏi người dùng chọn 1 trong top 2–3 kèm lý do (không tự đoán).
+     * `NO_MATCH` → chuyển sang Canva AI `create-design` với `brief` + `format` + `outline` + `brand_kit_id` + `references[]` (tối đa 10).
+   - **Nhánh Local fallback** (Canva không khả dụng, `template_source: local`, hoặc người dùng yêu cầu `.pptx`/`.html` offline):
+     * Chạy `python skills/slide-slop/scripts/template_matcher.py match-local --profile .anti-slop/content_profile.json --out .anti-slop/template_selection.json`.
+     * `SELECTED` → dùng `mapped_style_id` (nếu `standard-clean` fallback phải có lý do rõ, không âm thầm ép). `DISAMBIGUATE` → hỏi người dùng. `NO_MATCH` → hỏi người dùng chọn archetype/style.
+2. **Complexity & Diagram Gate (input độ phức tạp cao — kit chính Mermaid IR):**
    ```powershell
    python skills/slide-slop/scripts/diagram_planner.py `
      --input <source_file> --evidence <evidence_dir> `
@@ -64,12 +90,12 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
    - Nếu `suitable_for_diagram == true` → lấy `diagram_draft` (`diagram_flowchart`, `diagram_horizontal_bar`, `diagram_vertical_bar`, `diagram_timeline`, `diagram_pipeline`, `diagram_funnel`, `diagram_matrix`, `diagram_flywheel`, `diagram_pillars`, `diagram_table`) đưa vào `slide_spec.json` (có thể dùng `--inject-into <spec.json> --out-spec <spec_out.json>`).
    - Nếu không phù hợp → dùng `fallback_mode` (`hero_metric`, `statement/bullets`, `table`, `split_across_slides`) — không ép vẽ biểu đồ khi dữ liệu không hợp.
    - Màu `classDef`/`style`/`themeVariables` của Mermaid bị map sang palette brand/NDR (chặn tím gradient/x100 theo `diagram_kits_customization.md`).
-2. **Mid-process Clarification Gate (báo lại khi chưa rõ):**
-   - Đọc `.anti-slop/clarifications.json` (và trường `clarifications` trong `diagram_plan.json`).
-   - Nếu có bất kỳ câu hỏi nào `blocking: true` → **DỪNG**, báo người dùng theo mẫu `CẦN XÁC NHẬN TRƯỚC KHI RENDER` trong `references/clarification_protocol.md`; **không tự đoán số/đơn vị/trục/quan hệ/nền**, không ghi đè `.pptx` chính thức.
+3. **Mid-process Clarification Gate (báo lại khi chưa rõ):**
+   - Đọc `.anti-slop/clarifications.json` (và trường `clarifications` trong `template_selection.json` / `diagram_plan.json`).
+   - Nếu có bất kỳ câu hỏi nào `blocking: true` (kể cả `stage: template_selection` hoặc thiếu `surface_mode`) → **DỪNG**, báo người dùng theo mẫu `CẦN XÁC NHẬN TRƯỚC KHI RENDER` trong `references/clarification_protocol.md`; **không tự đoán số/đơn vị/trục/quan hệ/nền/template**, không ghi đè `.pptx`/design chính thức.
    - Nếu chỉ có câu hỏi `blocking: false` (vd thiếu `evidence_dir` → gắn `UNVERIFIED`) → tiếp tục vẽ nhưng báo `LƯU Ý KIỂM CHỨNG` rõ ràng.
-3. Lập **`slide_spec.json`** khớp `schemas/slide_spec.schema.json` (nếu có diagram thì kèm `diagram_provenance`/`evidence_state`/`source_citation`).
-4. **Anti-Fabrication Gate (trước khi render):**
+4. Lập **`slide_spec.json`** khớp `schemas/slide_spec.schema.json` (nếu có diagram thì kèm `diagram_provenance`/`evidence_state`/`source_citation`; nếu dùng template/Canva kèm block `template` gồm `source`, `canva_template_id`/`canva_design_id`, `brand_kit_id`, `match_score`, `surface_mode`).
+5. **Anti-Fabrication Gate (trước khi render/gửi Canva):**
    ```powershell
    python skills/slide-slop/scripts/check_anti_fabrication.py `
      --spec .anti-slop/slide_spec.json --source <source_file> --evidence <evidence_dir> `
@@ -78,21 +104,36 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
    - Đọc `.anti-slop/anti_fab_report.json` và `.anti-slop/slop_findings.json`.
    - Có finding `hard_gate` (`SLIDE-FACT-01`, `SLIDE-FACT-10`, `SLIDE-FACT-14`, `SLIDE-FACT-15`, `SLIDE-FACT-16`, `SLIDE-DIAG-01`) → **BLOCKED**: sửa theo nguồn hoặc dừng hỏi người dùng; không được bỏ qua.
    - Không có `evidence_dir` → số liệu từ input phải gắn nhãn `UNVERIFIED`, không được ghi `VERIFIED`.
-5. Gọi `skills/slide-slop/scripts/pptx_adapter.py` (chính) và `skills/slide-slop/html/html_adapter.py` (nếu yêu cầu preview). Layout `diagram_*` được render native bởi `skills/slide-slop/layouts/diagram_engine.py` (lưới 4pt/8pt, nối 0-gap, ARC mượt cho flywheel, tương phản >= 4.5:1, 0 gradient).
-6. Chạy `skills/slide-slop/scripts/check_slide_slop.py` + `core/score_engine.py` và nhắc chạy thêm `check_anti_fabrication.py --pptx <out.pptx>` để xác nhận đạt ngưỡng `READY` / `ACCEPTABLE` và 0 vi phạm chống bịa.
+6. **Tạo / Render theo nhánh đã chọn:**
+   - **Nhánh Canva (`output_format: canva` hoặc Canva-first đã chọn):**
+     * Chạy `skills/slide-slop/scripts/canva_bridge.py build-payload --mode create-design|autofill ...` để tạo payload hợp lệ offline (không tự bịa field, không đưa URL text vào field image/video, mặc định tạo bản mới).
+     * Gọi Canva MCP tools theo đúng thứ tự trong `references/canva_template_routing.md` (`get-brand-template-dataset` → `autofill-design` nếu template có dataset; hoặc `create-design-from-brand-template`; hoặc `create-design` + poll `get-create-design-async-job` theo `polling_policy.wait_seconds`).
+     * **Bắt buộc hậu kiểm:** gọi `read-design` (lưu `.anti-slop/canva_read_design.json`) → chạy `canva_bridge.py verify --spec .anti-slop/slide_spec.json --canva-read .anti-slop/canva_read_design.json --out .anti-slop/canva_verify_report.json --findings-out .anti-slop/slop_findings.json --strict`. Nếu có lỗi → sửa qua `read-design(open_transaction=true)` + `edit-design` rồi verify lại (không ghi đè bản gốc khi chưa xác nhận).
+   - **Nhánh Local (`.pptx`/`.html`):** gọi `skills/slide-slop/scripts/pptx_adapter.py` (chính) và `skills/slide-slop/html/html_adapter.py` (nếu yêu cầu preview). Layout `diagram_*` được render native bởi `skills/slide-slop/layouts/diagram_engine.py` (lưới 4pt/8pt, nối 0-gap, ARC mượt cho flywheel, tương phản >= 4.5:1, 0 gradient).
+7. Chạy `skills/slide-slop/scripts/check_slide_slop.py` + `core/score_engine.py` và (nếu có Canva) `canva_bridge.py verify`; nhắc chạy thêm `check_anti_fabrication.py --pptx <out.pptx>` để xác nhận đạt ngưỡng `READY` / `ACCEPTABLE` và 0 vi phạm chống bịa. Báo cáo rõ template/archetype đã chọn, lý do match, link Canva/file đầu ra và Slop Score.
 
 ## Workflow `FIX`
-1. Lưu bản gốc `.bak` vào `.anti-slop/backup/`.
-2. Chạy `skills/slide-slop/scripts/check_slide_slop.py` → xuất `slop_findings.json` & **Slop Score (Trước)**.
-3. **Điểm dừng `@Người làm duyệt`:** xác nhận danh sách lỗi cần sửa.
-4. Nếu slide có số liệu/biểu đồ/bảng không rõ nguồn hoặc thiếu đơn vị → chạy `check_anti_fabrication.py --pptx <target>` và hỏi người dùng theo `clarification_protocol.md` trước khi sửa; cấm tự bịa số thay thế.
-5. Chạy `skills/slide-slop/scripts/fix_slide_inplace.py` (chỉ sửa mục đã duyệt, bảo toàn số liệu/nguồn thật).
-6. Re-scan `check_slide_slop.py` + `check_anti_fabrication.py` + báo **Slop Score (Sau)** & diff tóm tắt.
+1. **Nếu đích là Canva design (URL/ID hoặc `design_id`):**
+   - Phân giải shortlink (nếu có) → gọi `read-design` (kèm text + thumbnails) lưu `.anti-slop/canva_read_design.json`.
+   - Tạo/đối chiếu `slide_spec` nguồn (nếu có) và chạy `canva_bridge.py verify` → xem `SLIDE-CANVA-01..04` & Slop Score (Trước).
+   - **Điểm dừng `@Người làm duyệt`:** xác nhận danh sách lỗi cần sửa.
+   - Mở editing transaction (`read-design(open_transaction=true)`), áp dụng sửa text/số liệu qua `edit-design` (không bịa số thay thế; thiếu dữ kiện thì hỏi), xem thumbnail, commit.
+   - Gọi `read-design` + `canva_bridge.py verify` lại → báo Slop Score (Sau), diff tóm tắt và link Canva.
+2. **Nếu đích là file `.pptx`/`.html`:**
+   - Lưu bản gốc `.bak` vào `.anti-slop/backup/`.
+   - Chạy `skills/slide-slop/scripts/check_slide_slop.py` → xuất `slop_findings.json` & **Slop Score (Trước)**.
+   - **Điểm dừng `@Người làm duyệt`:** xác nhận danh sách lỗi cần sửa.
+   - Nếu slide có số liệu/biểu đồ/bảng không rõ nguồn hoặc thiếu đơn vị → chạy `check_anti_fabrication.py --pptx <target>` và hỏi người dùng theo `clarification_protocol.md` trước khi sửa; cấm tự bịa số thay thế.
+   - Chạy `skills/slide-slop/scripts/fix_slide_inplace.py` (chỉ sửa mục đã duyệt, bảo toàn số liệu/nguồn thật).
+   - Re-scan `check_slide_slop.py` + `check_anti_fabrication.py` + báo **Slop Score (Sau)** & diff tóm tắt.
 
-## Mid-Process Clarification & Anti-Fabrication Outputs
+## Mid-Process Clarification, Anti-Fabrication & Canva Outputs
+- `.anti-slop/content_profile.json` — hồ sơ nội dung trích từ brief/source/slide_spec (`language`, `density`, `purposes`, `domains`, `audience`, `visual_needs`, `surface_mode_hint`, `canva_search_queries`).
+- `.anti-slop/template_selection.json` — kết quả định tuyến template (`status: SELECTED | DISAMBIGUATE | NO_MATCH`, `selected_source`, `selected_id`, `match_score`, `margin`, `reasons[]`, `candidates[]`, `recommended_action`, `canva_hints`).
+- `.anti-slop/canva_payload.json`, `.anti-slop/canva_read_design.json`, `.anti-slop/canva_verify_report.json` — payload Canva đã kiểm offline, snapshot `read-design`, và báo cáo kiểm chứng `SLIDE-CANVA-01..04` + Slop Score.
 - `.anti-slop/diagram_plan.json` — bắt buộc đủ khóa `complexity`, `suitable_for_diagram`, `recommended_visual`, `reason`, `diagram_draft`, `clarifications`; kèm `mermaid_ir` (`primary_kit: mermaid`, `diagram_type`, `source`, `directives`, `diagnostics`).
-- `.anti-slop/clarifications.json` — `status: NEEDS_CLARIFICATION | CLEAR`, `blocking`, danh sách câu hỏi từng `stage` (`preflight | complexity_gate | diagram_gate | anti_fabrication | render`).
-- `.anti-slop/anti_fab_report.json` + `.anti-slop/slop_findings.json` — kết quả kiểm tra `SLIDE-FACT-01..18`, `SLIDE-DIAG-01..04` (bao gồm Mermaid syntax `SLIDE-DIAG-03` và style override `SLIDE-DIAG-04`) và Slop Score khóa theo SHA-256 file đích.
+- `.anti-slop/clarifications.json` — `status: NEEDS_CLARIFICATION | CLEAR`, `blocking`, danh sách câu hỏi từng `stage` (`preflight | template_selection | complexity_gate | diagram_gate | anti_fabrication | render`).
+- `.anti-slop/anti_fab_report.json` + `.anti-slop/slop_findings.json` — kết quả kiểm tra `SLIDE-FACT-01..18`, `SLIDE-DIAG-01..04`, `SLIDE-CANVA-01..04` và Slop Score khóa theo SHA-256 file đích hoặc Canva design metadata.
 - Quy tắc chống bịa cốt lõi: `NO_INVENTED_NUMBERS`, `NO_INVENTED_CHART_DATA`, `NO_INVENTED_SOURCES`, `NO_INVENTED_RELATIONSHIPS`, `NO_INVENTED_DIAGRAM_STRUCTURE`, `NO_SILENT_CONFLICT_RESOLUTION`, `NO_INVENTED_UNITS_OR_AXES`, `NO_UNSUPPORTED_PERCENTAGE`, `NO_EXTRAPOLATION`, `NO_SILENT_UNVERIFIED_UPGRADE`.
 
 ## Owner M4 (Bảo) — Sprint 1 Checklist

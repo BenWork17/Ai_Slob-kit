@@ -1,0 +1,559 @@
+version: "1.0"
+description: >
+  Content-driven template archetype catalog for slide-slop.
+  Bridges content profiling, Canva template discovery / AI creation queries,
+  and local style fallback without forcing decks into a single fixed template.
+
+archetypes:
+  - id: academic-defense
+    display_name: "Học thuật / Bảo vệ đồ án (Academic / Thesis Defense)"
+    mapped_style_id: academic-defense
+    generic_fallback: false
+    domains: ["academic", "research", "thesis_defense"]
+    purposes: ["defend", "seminar", "paper"]
+    audience_signals: ["academic_committee", "professor", "conference_audience", "peer_reviewers", "hội đồng", "giảng viên"]
+    density: "balanced"
+    tone: "rigorous_academic"
+    visual_affinity: ["math_latex", "charts", "tables", "experiments", "diagrams", "backup_slides"]
+    surface_mode_preference: "light"
+    match_terms:
+      high:
+        - "bảo vệ đồ án"
+        - "khóa luận"
+        - "luận văn"
+        - "thesis defense"
+        - "dissertation defense"
+        - "academic paper"
+        - "hội nghị khoa học"
+        - "nghiên cứu khoa học"
+        - "công thức latex"
+        - "bảng kết quả thực nghiệm"
+        - "research seminar"
+      medium:
+        - "học thuật"
+        - "academic"
+        - "seminar"
+        - "beamer"
+        - "latex"
+        - "công thức"
+        - "thuật toán"
+        - "phương pháp nghiên cứu"
+        - "thực nghiệm"
+        - "hội đồng"
+        - "phản biện"
+        - "experiment"
+        - "methodology"
+        - "literature review"
+        - "hypothesis"
+        - "benchmark"
+        - "hội nghị"
+      low:
+        - "đồ án"
+        - "paper"
+        - "university"
+        - "đại học"
+        - "báo cáo nghiên cứu"
+        - "ablation"
+        - "baseline"
+    canva_search_queries:
+      - "academic thesis defense presentation"
+      - "research seminar presentation"
+      - "scientific conference slides"
+      - "technical research defense deck"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 20
+      max_words_per_slide: 65
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: jp-corporate-ringi
+    display_name: "Doanh nghiệp Nhật (Ringi / SIer / Ho-Ren-So)"
+    mapped_style_id: jp-corporate
+    generic_fallback: false
+    domains: ["enterprise_jp", "sier", "vendor_governance"]
+    purposes: ["report", "propose", "ringi"]
+    audience_signals: ["jp_client", "sier_partner", "japanese_enterprise", "internal_management", "お客様", "khách hàng nhật"]
+    density: "dense"
+    tone: "formal_keigo_taigen"
+    visual_affinity: ["tables", "risk_section", "appendix", "timeline", "diagrams"]
+    surface_mode_preference: "light"
+    match_terms:
+      high:
+        - "khách hàng nhật"
+        - "đối tác nhật"
+        - "công ty nhật"
+        - "thị trường nhật"
+        - "tiếng nhật"
+        - "ringi"
+        - "稟議"
+        - "ho-ren-so"
+        - "horenso"
+        - "ほうれんそう"
+        - "お客様"
+        - "sier"
+        - "brse"
+        - "japanese client"
+        - "japan enterprise"
+      medium:
+        - "nhật bản"
+        - "japan"
+        - "jp"
+        - "phụ lục rủi ro"
+        - "ma trận rủi ro"
+        - "rủi ro dự án"
+        - "phụ lục"
+        - "outsource"
+        - "outsourcing"
+        - "keigo"
+        - "敬語"
+        - "報告"
+        - "連絡"
+        - "相談"
+        - "báo cáo tiến độ"
+        - "quản trị dự án"
+        - "vendor"
+        - "nhà cung cấp"
+      low:
+        - "doanh nghiệp"
+        - "báo cáo định kỳ"
+        - "phê duyệt"
+        - "approval"
+        - "tiếng nhật"
+    canva_search_queries:
+      - "japanese corporate proposal"
+      - "enterprise project progress report"
+      - "formal business status review japan"
+      - "ringi proposal deck"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 11
+      max_words_per_slide: 120
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: keynote-pitch
+    display_name: "Keynote / Pitch gọi vốn / Ra mắt sản phẩm"
+    mapped_style_id: western-keynote
+    generic_fallback: false
+    domains: ["product_launch", "startup_pitch", "corporate_strategy"]
+    purposes: ["persuade", "pitch", "announce"]
+    audience_signals: ["investors", "customers", "conference_stage", "executives", "nhà đầu tư"]
+    density: "concise"
+    tone: "minimal_high_contrast"
+    visual_affinity: ["hero_metrics", "keynote_statement", "arc_diagram", "images", "charts"]
+    surface_mode_preference: "dark_or_mixed"
+    match_terms:
+      high:
+        - "pitch deck"
+        - "gọi vốn"
+        - "startup pitch"
+        - "investor pitch"
+        - "seed round"
+        - "series a"
+        - "gọi vốn vòng"
+        - "apple keynote"
+        - "ted talk"
+        - "ted style"
+        - "tedx"
+        - "10/20/30"
+        - "ra mắt sản phẩm"
+        - "product launch"
+        - "sân khấu"
+        - "sales pitch"
+        - "bán hàng"
+        - "demo sản phẩm"
+      medium:
+        - "keynote"
+        - "pitch"
+        - "startup"
+        - "investor"
+        - "nhà đầu tư"
+        - "tối giản"
+        - "ít chữ"
+        - "minimal"
+        - "minimalist"
+        - "sản phẩm saas"
+        - "saas"
+        - "traction"
+        - "vision"
+        - "thuyết phục"
+        - "gọi vốn seed"
+        - "zen"
+        - "stage"
+      low:
+        - "ra mắt"
+        - "product"
+        - "launch"
+        - "startup"
+        - "sản phẩm"
+        - "giới thiệu sản phẩm"
+    canva_search_queries:
+      - "investor pitch deck"
+      - "startup seed pitch"
+      - "minimal keynote presentation"
+      - "product launch presentation"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 30
+      max_words_per_slide: 25
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: consulting-strategy
+    display_name: "Tư vấn chiến lược (McKinsey / BCG / Bain)"
+    mapped_style_id: consulting-mbb
+    generic_fallback: false
+    domains: ["consulting", "market_strategy", "business_analysis"]
+    purposes: ["analyze", "advise", "strategy"]
+    audience_signals: ["executives", "board", "strategy_partner", "clients"]
+    density: "dense"
+    tone: "analytic_mece"
+    visual_affinity: ["tables", "charts", "matrix", "funnel", "diagrams"]
+    surface_mode_preference: "light"
+    match_terms:
+      high:
+        - "mece"
+        - "mckinsey"
+        - "bcg"
+        - "bain"
+        - "consulting deck"
+        - "strategy deck"
+        - "thâm nhập thị trường"
+        - "market entry"
+        - "flip test"
+        - "issue tree"
+        - "chiến lược cạnh tranh"
+        - "tư vấn chiến lược"
+        - "so sánh đối thủ"
+        - "phân tích đối thủ"
+        - "tam sam som"
+      medium:
+        - "chiến lược"
+        - "strategy"
+        - "consulting"
+        - "tư vấn"
+        - "phân tích thị trường"
+        - "quy mô thị trường"
+        - "lợi thế cạnh tranh"
+        - "ma trận swot"
+        - "porter"
+        - "5 forces"
+        - "3c"
+        - "khung phân tích"
+        - "khuyến nghị chiến lược"
+        - "đối thủ cạnh tranh"
+        - "action title"
+        - "business case"
+      low:
+        - "thị trường"
+        - "cạnh tranh"
+        - "phân tích"
+        - "chiến lược"
+        - "market"
+        - "competitor"
+        - "đề xuất"
+    canva_search_queries:
+      - "strategy consulting deck"
+      - "market entry analysis presentation"
+      - "business case strategy deck"
+      - "management consulting slides"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 10
+      max_words_per_slide: 80
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: executive-briefing
+    display_name: "Báo cáo điều hành / Tài chính / KPI Dashboard"
+    mapped_style_id: standard-clean
+    generic_fallback: false
+    domains: ["executive_reporting", "finance", "kpi_operations"]
+    purposes: ["report", "review", "analyze"]
+    audience_signals: ["board", "ceo", "cfo", "executives", "hội đồng quản trị", "ban điều hành"]
+    density: "dense"
+    tone: "executive_data_led"
+    visual_affinity: ["charts", "tables", "kpi_cards", "diagrams"]
+    surface_mode_preference: "light"
+    match_terms:
+      high:
+        - "báo cáo kpi"
+        - "kpi dashboard"
+        - "báo cáo tài chính"
+        - "báo cáo quý"
+        - "báo cáo điều hành"
+        - "executive briefing"
+        - "board deck"
+        - "hội đồng quản trị"
+        - "ban điều hành"
+        - "ban giám đốc"
+        - "biên lợi nhuận"
+        - "doanh thu lợi nhuận"
+        - "financial review"
+        - "quarterly business review"
+        - "qbr"
+      medium:
+        - "kpi"
+        - "tài chính"
+        - "doanh thu"
+        - "lợi nhuận"
+        - "ngân sách"
+        - "dòng tiền"
+        - "roi"
+        - "ebitda"
+        - "chi phí"
+        - "dự báo tài chính"
+        - "okr"
+        - "báo cáo tháng"
+        - "báo cáo quý"
+        - "chỉ số đo lường"
+        - "hiệu quả vận hành"
+        - "tăng trưởng doanh thu"
+        - "cfo"
+      low:
+        - "báo cáo"
+        - "report"
+        - "quý"
+        - "tháng"
+        - "số liệu"
+        - "tăng trưởng"
+        - "metric"
+        - "hiệu suất"
+    canva_search_queries:
+      - "executive KPI dashboard presentation"
+      - "quarterly financial review deck"
+      - "board executive briefing presentation"
+      - "data-driven business report slides"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 12
+      max_words_per_slide: 80
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: product-tech-architecture
+    display_name: "Kiến trúc Kỹ thuật / Product & System Architecture"
+    mapped_style_id: western-keynote
+    generic_fallback: false
+    domains: ["technical_architecture", "software_engineering", "product_spec"]
+    purposes: ["architect", "review", "propose"]
+    audience_signals: ["engineers", "engineering_leads", "architects", "cto", "technical_panel"]
+    density: "balanced"
+    tone: "clear_technical"
+    visual_affinity: ["diagrams", "flowchart", "architecture_map", "stack", "roadmap", "tables", "charts"]
+    surface_mode_preference: "light_or_dark"
+    match_terms:
+      high:
+        - "kiến trúc hệ thống"
+        - "software architecture"
+        - "microservices"
+        - "system architecture"
+        - "kiến trúc phần mềm"
+        - "technical design review"
+        - "architecture review"
+        - "api design"
+        - "sơ đồ thành phần"
+        - "migration roadmap"
+        - "technical roadmap"
+        - "kiến trúc cloud"
+        - "security architecture"
+        - "c4 model"
+        - "system design"
+      medium:
+        - "kiến trúc"
+        - "architecture"
+        - "microservice"
+        - "hệ thống phân tán"
+        - "backend"
+        - "frontend"
+        - "database"
+        - "schema"
+        - "api"
+        - "cloud"
+        - "aws"
+        - "azure"
+        - "gcp"
+        - "kubernetes"
+        - "docker"
+        - "technical spec"
+        - "product spec"
+        - "roadmap kỹ thuật"
+        - "rủi ro kỹ thuật"
+        - "tích hợp hệ thống"
+        - "sơ đồ luồng"
+        - "luồng dữ liệu"
+        - "hạ tầng"
+        - "engineering"
+        - "kỹ thuật"
+      low:
+        - "công nghệ"
+        - "tech"
+        - "system"
+        - "hệ thống"
+        - "platform"
+        - "kỹ sư"
+        - "developer"
+        - "sơ đồ"
+        - "diagram"
+        - "pipeline"
+    canva_search_queries:
+      - "software architecture review presentation"
+      - "technical roadmap product architecture deck"
+      - "engineering system design presentation"
+      - "cloud architecture overview slides"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 10
+      max_words_per_slide: 75
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: workshop-training
+    display_name: "Workshop / Đào tạo / Onboarding"
+    mapped_style_id: standard-clean
+    generic_fallback: false
+    domains: ["training", "workshop", "education"]
+    purposes: ["teach", "train", "onboarding"]
+    audience_signals: ["employees", "students", "learners", "trainees", "nhân viên mới", "học viên"]
+    density: "balanced"
+    tone: "clear_instructive"
+    visual_affinity: ["steps_pipeline", "checklists", "tables", "diagrams", "images"]
+    surface_mode_preference: "light"
+    match_terms:
+      high:
+        - "workshop"
+        - "đào tạo"
+        - "onboarding"
+        - "nhân viên mới"
+        - "tập huấn"
+        - "bài giảng"
+        - "hướng dẫn từng bước"
+        - "quy trình từng bước"
+        - "hands-on"
+        - "training session"
+        - "training deck"
+        - "bootcamp"
+        - "giáo án"
+      medium:
+        - "hướng dẫn"
+        - "quy trình"
+        - "training"
+        - "tutorial"
+        - "step-by-step"
+        - "từng bước"
+        - "thực hành"
+        - "bài tập"
+        - "học viên"
+        - "học sinh"
+        - "sinh viên"
+        - "kỹ năng"
+        - "sổ tay"
+        - "playbook"
+        - "khoá học"
+        - "khóa học"
+      low:
+        - "giáo dục"
+        - "education"
+        - "lesson"
+        - "course"
+        - "học tập"
+        - "manual"
+        - "faq"
+        - "hướng dẫn sử dụng"
+    canva_search_queries:
+      - "training workshop presentation"
+      - "employee onboarding deck"
+      - "step by step tutorial slides"
+      - "educational course presentation"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 16
+      max_words_per_slide: 65
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: editorial-brand-story
+    display_name: "Câu chuyện Thương hiệu / Editorial / Campaign"
+    mapped_style_id: western-keynote
+    generic_fallback: false
+    domains: ["brand_story", "marketing_campaign", "creative_portfolio"]
+    purposes: ["story", "announce", "persuade"]
+    audience_signals: ["customers", "public", "brand_team", "creative_clients", "khách hàng"]
+    density: "concise"
+    tone: "editorial_creative"
+    visual_affinity: ["images", "hero_statement", "timeline", "story_board", "quote"]
+    surface_mode_preference: "mixed_or_dark"
+    match_terms:
+      high:
+        - "câu chuyện thương hiệu"
+        - "brand story"
+        - "brand storytelling"
+        - "kể chuyện thương hiệu"
+        - "chiến dịch ra mắt"
+        - "chiến dịch thương hiệu"
+        - "brand campaign"
+        - "portfolio sáng tạo"
+        - "editorial deck"
+        - "brand identity"
+        - "lookbook"
+        - "campaign concept"
+        - "sáng tạo thương hiệu"
+      medium:
+        - "thương hiệu"
+        - "brand"
+        - "chiến dịch"
+        - "campaign"
+        - "sáng tạo"
+        - "creative"
+        - "portfolio"
+        - "editorial"
+        - "storytelling"
+        - "giá trị cốt lõi"
+        - "tầm nhìn thương hiệu"
+        - "insight khách hàng"
+        - "chiến lược nội dung"
+    low:
+      - "kể chuyện"
+      - "story"
+      - "marketing"
+      - "truyền thông"
+      - "content"
+      - "hình ảnh thương hiệu"
+      - "social"
+    canva_search_queries:
+      - "brand storytelling presentation"
+      - "creative brand campaign deck"
+      - "editorial portfolio presentation"
+      - "marketing campaign concept slides"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 24
+      max_words_per_slide: 35
+      allow_gradient: false
+      allow_emoji: false
+
+  - id: standard-clean
+    display_name: "Standard Clean (Fallback trung tính)"
+    mapped_style_id: standard-clean
+    generic_fallback: true
+    domains: ["general", "internal_report"]
+    purposes: ["report", "teach"]
+    audience_signals: ["internal_team", "general"]
+    density: "balanced"
+    tone: "neutral_clean"
+    visual_affinity: ["tables", "charts", "diagrams"]
+    surface_mode_preference: "light"
+    match_terms:
+      high: []
+      medium: ["standard", "mặc định", "cơ bản", "trung tính"]
+      low: []
+    canva_search_queries:
+      - "clean business presentation"
+      - "structured report presentation"
+    anti_slop_rules:
+      require_citation: true
+      min_font_pt: 14
+      max_words_per_slide: 60
+      allow_gradient: false
+      allow_emoji: false
