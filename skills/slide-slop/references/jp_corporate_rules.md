@@ -24,7 +24,7 @@
 
 - **`GUARD` (Tạo mới):**
   - *Bắt buộc:* nội dung nguồn (`.md` / `brief`) và chế độ chạy.
-  - *Tùy chọn bổ sung động (thiếu tự fallback an toàn):* `deck_type` (nạp file trong `jp_profiles/`), lập trường (`internal` / `external`), trạng thái tài liệu (`案` / `暫定` / `確定`, hoặc `第一報` / `中間報` / `最終報`), ngày lập, đơn vị/người lập, mức bảo mật (`社外秘` / `機密（貴社限り）`), template `.pptx` 16:9, logo (nền sáng / nền tối / biểu tượng), màu chủ đạo (`palette_override`), font thương hiệu (`font_override`), ảnh thực tế và thư mục số liệu đối chứng `.csv`/`.json` (thiếu thì gắn `UNVERIFIED` / `【要確認】`).
+  - *Tùy chọn bổ sung động (thiếu tự fallback an toàn):* `deck_type` (nạp file trong `jp_profiles/`), lập trường (`internal` / `external`), trạng thái tài liệu (`案` / `暫定` / `確定`, hoặc `第一報` / `中間報` / `最終報`), ngày lập, đơn vị/người lập, mức bảo mật (`社外秘` / `機密（貴社限り）`), file template mẫu (`.pptx`/`.potx`/`.pdf`/ảnh qua `scripts/extract_template.py` với `template_mode`: `exact` | `hybrid` | `tokens_only`), logo (nền sáng / nền tối / biểu tượng), màu chủ đạo (`palette_override`), font thương hiệu (`font_override`), ảnh thực tế và thư mục số liệu đối chứng `.csv`/`.json` (thiếu thì gắn `UNVERIFIED` / `【要確認】`).
   - *Output:* file `.pptx` (`16:9`, 100% đối tượng native chỉnh sửa được, **cấm xuất ảnh nền phẳng**) + `.html` preview phụ (nếu yêu cầu) + `slop_findings.json` & Slop Score (`READY ≥ 90` hoặc `ACCEPTABLE 75–89`).
 - **`FIX` (Sửa file có sẵn):**
   - *Bắt buộc:* đường dẫn file `.pptx` *(chính)* hoặc `.html` *(phụ)* tồn tại thật.

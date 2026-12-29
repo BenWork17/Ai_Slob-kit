@@ -27,11 +27,15 @@ import jsonschema
 from lxml import etree
 from PIL import Image, ImageDraw
 from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml.ns import qn
+from pptx.util import Inches
 
 ROOT = Path(__file__).resolve().parents[4]
 EVAL_DIR = Path(__file__).resolve().parent
 ADAPTER = ROOT / "skills" / "slide-slop" / "scripts" / "pptx_adapter.py"
+EXTRACTOR = ROOT / "skills" / "slide-slop" / "scripts" / "extract_template.py"
 SCHEMA_PATH = ROOT / "schemas" / "slide_spec.schema.json"
 OUT_DIR = ROOT / ".anti-slop" / "jp_corporate_eval"
 EMU_PER_INCH = 914400.0
@@ -251,10 +255,102 @@ def main() -> None:
     assert not unrendered_k, f"Unexpected unrendered warnings on Kaopiz deck: {unrendered_k}"
     errs_k = _audit_pptx(kaopiz_out, expected_accent="#30A0D8")
 
+    # Case 5: Native .pptx template extraction + Slide Master preservation (clears sample slides, keeps master & theme)
+    tpl_pptx = OUT_DIR / "sample_master_template.pptx"
+    tpl_prs = Presentation()
+    tpl_prs.slide_width = Inches(13.333)
+    tpl_prs.slide_height = Inches(7.5)
+    for rel in tpl_prs.slide_master.part.rels.values():
+        if rel.reltype == RT.THEME:
+            t_root = etree.fromstring(rel.target_part.blob)
+            clr = t_root.find(f".//{qn('a:clrScheme')}")
+            if clr is not None:
+                for slot, hv in (("accent1", "1B4F72"), ("accent2", "F1C40F"), ("dk2", "123552")):
+                    el = clr.find(qn(f"a:{slot}"))
+                    if el is not None:
+                        for c in list(el):
+                            el.remove(c)
+                        srgb = etree.SubElement(el, qn("a:srgbClr"))
+                        srgb.set("val", hv)
+            rel.target_part._blob = etree.tostring(t_root, xml_declaration=True, encoding="UTF-8", standalone=True)
+            break
+    sp_xml = (
+        '<p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<p:nvSpPr><p:cNvPr id="9010" name="MasterBottomBar"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+        '<p:spPr><a:xfrm><a:off x="0" y="6327648"/><a:ext cx="12191695" cy="530352"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        '<a:solidFill><a:srgbClr val="1B4F72"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>'
+    )
+    tpl_prs.slide_master.shapes._spTree.append(etree.fromstring(sp_xml))
+    tpl_prs.slide_layouts[0].background.fill.solid()
+    tpl_prs.slide_layouts[0].background.fill.fore_color.rgb = RGBColor(0x12, 0x35, 0x52)
+    dummy_slide = tpl_prs.slides.add_slide(tpl_prs.slide_layouts[0])
+    if dummy_slide.shapes.title:
+        dummy_slide.shapes.title.text = "LEGACY SAMPLE SLIDE"
+    tpl_prs.save(str(tpl_pptx))
+
+    tpl_base_spec = {
+        "style_id": "jp-corporate",
+        "aspect_ratio": "16:9",
+        "language": "ja",
+        "meta": {"title": "テンプレート継承検証", "organization": "株式会社テスト", "date_stamp": "2026-12-29"},
+        "slides": [
+            {"index": 1, "layout": "cover", "title": "テンプレート継承検証", "subtitle": "Slide Master自動抽出"},
+            {"index": 2, "layout": "bullets", "title": "マスター保持と本文描画", "bullets": ["旧サンプルスライドを自動削除", "マスター背景・テーマ色を継承"]},
+            {
+                "index": 3,
+                "layout": "diagram_flowchart",
+                "title": "Mermaidフローチャート日本語XML自動正規化テスト",
+                "diagram": {
+                    "type": "flowchart",
+                    "direction": "LR",
+                    "nodes": [
+                        {"id": "A", "label": "入力取得"},
+                        {"id": "B", "label": "推論・判定"},
+                        {"id": "C", "label": "結果出力"},
+                    ],
+                    "edges": [
+                        {"from": "A", "to": "B", "label": "正規化"},
+                        {"from": "B", "to": "C", "label": "検証済"},
+                    ],
+                },
+                "source_citation": "出典：diagram_engine日本語XML統合検証。",
+            },
+        ],
+    }
+    tpl_base_path = OUT_DIR / "tpl_base_spec.json"
+    tpl_merged_path = OUT_DIR / "tpl_merged_spec.json"
+    tpl_prof_path = OUT_DIR / "tpl_profile.json"
+    tpl_out = _pick_writable_path(OUT_DIR / "master_preserved.pptx")
+    tpl_base_path.write_text(json.dumps(tpl_base_spec, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    ext_proc = subprocess.run(
+        [
+            sys.executable, str(EXTRACTOR),
+            "--input", str(tpl_pptx), "--mode", "hybrid",
+            "--out-dir", str(OUT_DIR / "tpl_assets"),
+            "--out-profile", str(tpl_prof_path),
+            "--inject-spec", str(tpl_base_path),
+            "--out-spec", str(tpl_merged_path),
+        ],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    assert ext_proc.returncode == 0, f"extract_template failed: {ext_proc.stderr}"
+    res_tpl = _run_adapter(tpl_merged_path, tpl_out, dry_run=False)
+    assert res_tpl["layout_used"] == "jp_corporate", f"Unexpected layout: {res_tpl}"
+    prs_tpl = Presentation(str(tpl_out))
+    assert len(prs_tpl.slides) == 3, f"Legacy sample slide not cleared: got {len(prs_tpl.slides)} slides"
+    tpl_texts = "\n".join(sh.text_frame.text for s in prs_tpl.slides for sh in s.shapes if sh.has_text_frame)
+    assert "LEGACY SAMPLE SLIDE" not in tpl_texts, "Legacy sample slide text leaked into output!"
+    assert prs_tpl.slides[0].slide_layout == prs_tpl.slide_layouts[0], "Cover layout not preserved!"
+    errs_tpl = _audit_pptx(tpl_out, expected_accent="#1B4F72")
+
     all_errs = (
         [f"[ringi_default] {e}" for e in errs1]
         + [f"[brand_override] {e}" for e in errs2]
         + [f"[kaopiz_jp] {e}" for e in errs_k]
+        + [f"[pptx_master_tpl] {e}" for e in errs_tpl]
     )
     if all_errs:
         print("[FAIL] jp-corporate verification errors:")
@@ -266,6 +362,7 @@ def main() -> None:
     print(f"[PASS] Case 2 (Company intro override #004C70 + logo): {brand_out} ({len(brand_spec['slides'])} slides, 0 errors)")
     print("[PASS] Case 3 (ADR 0001 unrendered-content warning in dry-run & render): verified")
     print(f"[PASS] Case 4 (Kaopiz 10-slide JP corporate deck #30A0D8 + repo logo): {kaopiz_out} ({len(kaopiz_spec['slides'])} slides, 0 errors)")
+    print(f"[PASS] Case 5 (Native .pptx template + diagram_flowchart JP XML): {tpl_out} (3 slides, 0 errors)")
 
 
 if __name__ == "__main__":

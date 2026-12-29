@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import json
 import math
 import re
 import sys
@@ -158,8 +159,61 @@ def _ensure_readable_on_white(hex_color: str, min_ratio: float = 4.5) -> str:
     return "#1A365D"
 
 
+def _resolve_existing_path(raw_path: str | None) -> str | None:
+    if not raw_path:
+        return None
+    p = Path(str(raw_path))
+    if p.exists():
+        return str(p)
+    if not p.is_absolute() and (_REPO_ROOT / p).exists():
+        return str(_REPO_ROOT / p)
+    return None
+
+
+def _load_template_profile(brand: dict[str, Any]) -> dict[str, Any]:
+    raw_prof = brand.get("template_profile")
+    if isinstance(raw_prof, dict):
+        return raw_prof
+    if isinstance(raw_prof, str) and raw_prof.strip():
+        resolved = _resolve_existing_path(raw_prof.strip())
+        if resolved:
+            try:
+                data = json.loads(Path(resolved).read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+            except Exception:
+                return {}
+
+    # Auto-extract on the fly when user directly supplies template_pptx or template_source (.pdf/.potx/.png)
+    direct_src = brand.get("template_pptx") or brand.get("template_source")
+    resolved_src = _resolve_existing_path(str(direct_src)) if direct_src else None
+    et_path = _SCRIPTS / "extract_template.py"
+    if resolved_src and et_path.exists():
+        try:
+            et_spec = importlib.util.spec_from_file_location("slide_extract_template", et_path)
+            if et_spec and et_spec.loader:
+                et_mod = importlib.util.module_from_spec(et_spec)
+                et_spec.loader.exec_module(et_mod)
+                req_mode = str(brand.get("template_mode") or "hybrid").strip().lower()
+                if req_mode not in ("exact", "hybrid", "tokens_only"):
+                    req_mode = "hybrid"
+                return et_mod.extract_template(
+                    resolved_src,
+                    mode=req_mode,
+                    out_dir=_REPO_ROOT / ".anti-slop" / "template_assets",
+                )
+        except Exception:
+            return {}
+    return {}
+
+
 def _resolve_theme(spec: dict[str, Any], style: dict[str, Any]) -> dict[str, Any]:
     brand = spec.get("brand") or {}
+    tpl_prof = _load_template_profile(brand)
+    tpl_mode = str(brand.get("template_mode") or tpl_prof.get("effective_mode") or "").strip().lower()
+    if not tpl_mode:
+        tpl_mode = "hybrid" if (brand.get("template_pptx") or brand.get("backgrounds") or tpl_prof) else "none"
+
     pal = FALLBACK_PALETTE.copy()
     pal.update({k: _clean_hex(v) for k, v in (style.get("palette") or {}).items() if isinstance(v, str)})
 
@@ -196,17 +250,23 @@ def _resolve_theme(spec: dict[str, Any], style: dict[str, Any]) -> dict[str, Any
             if isinstance(v, str) and k in pal:
                 pal[k] = _clean_hex(v, pal[k])
 
-    raw_override = brand.get("palette_override") or {}
-    if isinstance(raw_override, dict):
-        if raw_override.get("primary") and not raw_override.get("accent"):
-            pal["accent"] = _clean_hex(raw_override["primary"], pal["accent"])
-            pal["accent_graphic"] = _clean_hex(raw_override["primary"], pal["accent_graphic"])
-        for k, v in raw_override.items():
+    # Apply template_profile palette first, then explicit spec.brand.palette_override on top (user wins)
+    merged_override: dict[str, Any] = {}
+    if isinstance(tpl_prof.get("palette_override"), dict):
+        merged_override.update(tpl_prof["palette_override"])
+    if isinstance(brand.get("palette_override"), dict):
+        merged_override.update(brand["palette_override"])
+
+    if merged_override:
+        if merged_override.get("primary") and not merged_override.get("accent"):
+            pal["accent"] = _clean_hex(merged_override["primary"], pal["accent"])
+            pal["accent_graphic"] = _clean_hex(merged_override["primary"], pal["accent_graphic"])
+        for k, v in merged_override.items():
             if isinstance(v, str) and (k in pal or k == "accent_secondary"):
                 pal[k] = _clean_hex(v, pal.get(k, pal["accent"]))
-        if raw_override.get("accent") and not raw_override.get("accent_graphic"):
+        if merged_override.get("accent") and not merged_override.get("accent_graphic"):
             pal["accent_graphic"] = pal["accent"]
-        if not raw_override.get("dark_primary") and (raw_override.get("accent") or raw_override.get("primary")):
+        if not merged_override.get("dark_primary") and (merged_override.get("accent") or merged_override.get("primary")):
             pal["dark_primary"] = _blend_hex("#0B1626", pal["accent"], 0.62)
 
     pal.setdefault("accent_secondary", "")
@@ -235,12 +295,33 @@ def _resolve_theme(spec: dict[str, Any], style: dict[str, Any]) -> dict[str, Any
     lang_tag = style.get("language_tag") or "ja-JP"
 
     raw_logo = brand.get("logo_path") or kit_logo_path
-    resolved_logo: str | None = None
-    if raw_logo:
-        lp = Path(str(raw_logo))
-        if not lp.is_absolute() and not lp.exists() and (_REPO_ROOT / lp).exists():
-            lp = _REPO_ROOT / lp
-        resolved_logo = str(lp)
+    resolved_logo = _resolve_existing_path(str(raw_logo)) if raw_logo else None
+
+    # Resolve master backgrounds (only in exact / hybrid mode; tokens_only stays 100% native!)
+    backgrounds: dict[str, Any] = {}
+    if tpl_mode in ("exact", "hybrid"):
+        if isinstance(tpl_prof.get("backgrounds"), dict):
+            backgrounds.update(tpl_prof["backgrounds"])
+        if isinstance(brand.get("backgrounds"), dict):
+            backgrounds.update(brand["backgrounds"])
+        for bg_key in ("cover", "divider", "content", "closing"):
+            if backgrounds.get(bg_key):
+                resolved_bg = _resolve_existing_path(str(backgrounds[bg_key]))
+                backgrounds[bg_key] = resolved_bg or backgrounds[bg_key]
+
+    # Native PPTX master preservation when brand.template_pptx is active in exact / hybrid mode
+    has_template_pptx = bool(brand.get("template_pptx")) and tpl_mode in ("exact", "hybrid")
+    pptx_master: dict[str, Any] = {
+        "enabled": has_template_pptx,
+        "layout_map": dict(tpl_prof.get("pptx_layout_map") or {}),
+        "safe_zones": dict(tpl_prof.get("safe_zones") or {}),
+        "master_has_chrome": bool(tpl_prof.get("master_has_chrome", has_template_pptx)),
+        "content_bottom_in": float(tpl_prof.get("content_bottom_in", 0.72)),
+        "page_num_color": str(tpl_prof.get("page_num_color") or ""),
+        "cover_is_dark": bool(tpl_prof.get("cover_is_dark", False)),
+        "divider_is_dark": bool(tpl_prof.get("divider_is_dark", False)),
+        "closing_is_dark": bool(tpl_prof.get("closing_is_dark", False)),
+    }
 
     return {
         "palette": pal,
@@ -266,7 +347,9 @@ def _resolve_theme(spec: dict[str, Any], style: dict[str, Any]) -> dict[str, Any
         "logo_position": brand.get("logo_position") or lay_defaults.get("logo_position") or "bottom_left",
         "logo_height_in": float(brand.get("logo_height_in") or lay_defaults.get("logo_height_in") or 0.30),
         "footer_text": brand.get("footer_text") or "",
-        "backgrounds": dict(brand.get("backgrounds") or {}),
+        "template_mode": tpl_mode,
+        "backgrounds": backgrounds,
+        "pptx_master": pptx_master,
     }
 
 
@@ -335,23 +418,34 @@ def _load_trimmed_image_stream(path: str | Path, trim_alpha: bool = True) -> tup
 
 
 def _add_cover_cropped_image(slide, left: float, top: float, width: float, height: float, path: str | Path) -> None:
-    """Insert an image with exact center-crop (`object-fit: cover`) — never stretches or leaves gaps."""
+    """Insert an image with exact center-crop (`object-fit: cover`) — preserves original compression when no crop is needed."""
     p = Path(path)
     with Image.open(p) as im:
-        im_rgb = im.convert("RGBA") if im.mode in ("RGBA", "LA", "P") else im.convert("RGB")
-        iw, ih = im_rgb.size
+        iw, ih = im.size
         target_ratio = width / max(0.01, height)
         img_ratio = iw / max(1.0, float(ih))
+
+        # Fast path: aspect ratio already matches target -> pass original file directly (avoids 3-6x PNG bloat)
+        if abs(img_ratio - target_ratio) < 0.015:
+            slide.shapes.add_picture(str(p), Inches(left), Inches(top), width=Inches(width), height=Inches(height))
+            return
+
+        has_alpha = im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
+        im_work = im.convert("RGBA") if has_alpha else im.convert("RGB")
         if img_ratio > target_ratio:
             new_w = int(round(ih * target_ratio))
             x0 = max(0, (iw - new_w) // 2)
-            cropped = im_rgb.crop((x0, 0, x0 + new_w, ih))
+            cropped = im_work.crop((x0, 0, x0 + new_w, ih))
         else:
             new_h = int(round(iw / target_ratio))
             y0 = max(0, (ih - new_h) // 2)
-            cropped = im_rgb.crop((0, y0, iw, y0 + new_h))
+            cropped = im_work.crop((0, y0, iw, y0 + new_h))
+
         buf = io.BytesIO()
-        cropped.save(buf, format="PNG")
+        if not has_alpha and p.suffix.lower() in (".jpg", ".jpeg"):
+            cropped.save(buf, format="JPEG", quality=92, optimize=True)
+        else:
+            cropped.save(buf, format="PNG", optimize=True)
         buf.seek(0)
         slide.shapes.add_picture(buf, Inches(left), Inches(top), width=Inches(width), height=Inches(height))
 
@@ -821,11 +915,12 @@ def _draw_logo_in_slot(slide, prs, theme: dict[str, Any], is_cover: bool = False
 
 def _add_full_bleed_bg(slide, prs, bg_path: str | None) -> bool:
     """Place an official corporate/university master background image full-bleed at z-order 0."""
-    if not bg_path or not Path(bg_path).exists():
+    resolved = _resolve_existing_path(bg_path)
+    if not resolved:
         return False
     w_in = prs.slide_width / EMU_PER_INCH
     h_in = prs.slide_height / EMU_PER_INCH
-    _add_cover_cropped_image(slide, 0.0, 0.0, w_in, h_in, bg_path)
+    _add_cover_cropped_image(slide, 0.0, 0.0, w_in, h_in, resolved)
     return True
 
 
@@ -845,10 +940,13 @@ def _draw_content_frame(
     usable_w = w_in - 2.0 * x_in
 
     bgs = theme.get("backgrounds") or {}
+    pm = theme.get("pptx_master") or {}
     has_content_bg = _add_full_bleed_bg(slide, prs, bgs.get("content"))
-    hide_auto_footer = bool(bgs.get("hide_auto_footer", has_content_bg))
+    has_pptx_chrome = bool(pm.get("enabled") and pm.get("master_has_chrome"))
+    has_template_chrome = has_content_bg or has_pptx_chrome
+    hide_auto_footer = bool(bgs.get("hide_auto_footer", has_content_bg)) or has_pptx_chrome
 
-    if has_content_bg and hide_auto_footer:
+    if has_template_chrome and hide_auto_footer:
         logo_reserve, logo_pos = 0.0, "hidden"
     else:
         logo_reserve, logo_pos = _draw_logo_in_slot(slide, prs, theme, is_cover=False)
@@ -866,7 +964,8 @@ def _draw_content_frame(
     title_lines = 1 if _cjk_visual_units(raw_title) <= t_units_per_line else 2
     title_h = 0.48 if title_lines == 1 else 0.86
 
-    y_title = theme["top_in"]
+    c_safe = (pm.get("safe_zones") or {}).get("content") if has_pptx_chrome else None
+    y_title = max(theme["top_in"], float(c_safe[1])) if isinstance(c_safe, list) and len(c_safe) == 4 else theme["top_in"]
     _add_jp_textbox(
         slide, title_x, y_title, title_w, title_h,
         raw_title, theme, title_pt, pal["text"], bold=True,
@@ -891,9 +990,16 @@ def _draw_content_frame(
     else:
         body_top = y_rule + 0.22
 
-    # Clean minimal Footer & Footnote (※ / 出典) — respects template bottom wave clearance when content_bg is active
-    footer_y = h_in - float(bgs.get("content_bottom_in", 1.38)) if has_content_bg else (h_in - 0.44)
-    cite_right_res = float(bgs.get("citation_right_reserve_in", 2.60)) if has_content_bg else 0.80
+    # Clean minimal Footer & Footnote (※ / 出典) — respects template bottom wave/master clearance
+    if has_content_bg:
+        footer_y = h_in - float(bgs.get("content_bottom_in", 1.38))
+        cite_right_res = float(bgs.get("citation_right_reserve_in", 2.60))
+    elif has_pptx_chrome:
+        footer_y = h_in - float(pm.get("content_bottom_in", 0.80))
+        cite_right_res = 1.40
+    else:
+        footer_y = h_in - 0.44
+        cite_right_res = 0.80
     cite_w = max(4.0, usable_w - cite_right_res)
 
     citation = (sl.get("source_citation") or sl.get("footnote") or "").strip()
@@ -913,7 +1019,7 @@ def _draw_content_frame(
         body_bottom = (footer_y - 0.06) if has_content_bg else (footer_y - 0.22)
 
     if theme["show_footer"]:
-        if not (has_content_bg and hide_auto_footer):
+        if not (has_template_chrome and hide_auto_footer):
             org = (meta.get("organization") or "").strip()
             conf = (meta.get("confidential_label") or "").strip()
             left_parts = [p for p in ([f"© {org}" if org else theme["footer_text"], conf]) if p]
@@ -938,9 +1044,11 @@ def _draw_content_frame(
                 )
             else:
                 # Real Japanese decks use clean single page number "3", NOT "Page 3 / 8"
+                p_y = (h_in - 0.40) if has_pptx_chrome else (footer_y + 0.04)
+                p_clr = _clean_hex(pm.get("page_num_color") or pal["muted"], pal["muted"]) if has_pptx_chrome else pal["muted"]
                 _add_jp_textbox(
-                    slide, w_in - x_in - 0.70, footer_y + 0.04, 0.70, 0.28,
-                    str(sl["index"]), theme, theme["footer_pt"], pal["muted"],
+                    slide, w_in - x_in - 0.70, p_y, 0.70, 0.28,
+                    str(sl["index"]), theme, theme["footer_pt"], p_clr,
                     align="right", margin_r=0.0, margin_t=0.0, margin_b=0.0
                 )
 
@@ -1395,8 +1503,11 @@ def _render_cover(slide, prs, sl: dict[str, Any], meta: dict[str, Any], theme: d
 
     images = [im for im in (sl.get("images") or []) if im.get("path") and Path(im["path"]).exists()]
     bgs = theme.get("backgrounds") or {}
+    pm = theme.get("pptx_master") or {}
     cover_bg = bgs.get("cover")
-    cover_style = (sl.get("cover_style") or ("template" if cover_bg else ("split" if images else "editorial"))).strip().lower()
+    use_pptx_master_cover = bool(pm.get("enabled")) and not cover_bg
+    default_cover_style = "template" if (cover_bg or use_pptx_master_cover) else ("split" if images else "editorial")
+    cover_style = (sl.get("cover_style") or default_cover_style).strip().lower()
     title_text = (sl.get("title") or meta.get("title") or "").strip()
     subtitle_text = (sl.get("subtitle") or meta.get("subtitle") or "").strip()
     recipient = (sl.get("recipient") or meta.get("recipient") or sl.get("section") or "").strip()
@@ -1406,38 +1517,47 @@ def _render_cover(slide, prs, sl: dict[str, Any], meta: dict[str, Any], theme: d
     presenter = (meta.get("presenter") or "").strip()
     cover_bullets = [str(b) for b in (sl.get("bullets") or []) if str(b).strip()]
 
-    # Mode 0: Official Organization/University Master Cover Background (`brand.backgrounds.cover`)
-    if cover_style == "template" and _add_full_bleed_bg(slide, prs, cover_bg):
-        tx = float(sl.get("cover_text_x_in") or bgs.get("cover_text_x_in") or 4.10)
-        tw = max(4.5, w_in - tx - 0.65)
-        accent_hl = pal["accent_secondary"] or "#FFFFFF"
+    # Mode 0: Official Master Cover (PDF extracted background OR native .pptx Slide Layout)
+    if cover_style == "template" and (use_pptx_master_cover or _add_full_bleed_bg(slide, prs, cover_bg)):
+        is_dark_cover = True if cover_bg else bool(pm.get("cover_is_dark", False))
+        cov_safe = (pm.get("safe_zones") or {}).get("cover") if use_pptx_master_cover else None
+        if use_pptx_master_cover and isinstance(cov_safe, list) and len(cov_safe) == 4:
+            tx = float(sl.get("cover_text_x_in") or cov_safe[0])
+            tw = max(4.5, float(cov_safe[2]))
+        else:
+            tx = float(sl.get("cover_text_x_in") or bgs.get("cover_text_x_in") or 4.10)
+            tw = max(4.5, w_in - tx - 0.65)
+        accent_hl = (pal["accent_secondary"] or "#FFFFFF") if is_dark_cover else pal["accent_text"]
+        primary_ink = "#FFFFFF" if is_dark_cover else pal["text"]
+        sub_ink = "#F1F5F9" if is_dark_cover else pal["text_sub"]
+        meta_ink = "#E2ECF5" if is_dark_cover else pal["muted"]
 
         y_cur = 1.68
         if recipient:
-            _add_jp_textbox(slide, tx, y_cur, tw, 0.42, recipient, theme, 16.0, "#FFFFFF", bold=True, margin_l=0.0)
+            _add_jp_textbox(slide, tx, y_cur, tw, 0.42, recipient, theme, 16.0, primary_ink, bold=True, margin_l=0.0)
             y_cur += 0.50
 
         title_pt = 36.0 if _cjk_visual_units(title_text) <= 18 else 30.0
         t_lines = min(2, max(1, _estimate_lines(title_text, tw, title_pt)))
         t_h = 0.72 if t_lines == 1 else 1.38
-        _add_jp_textbox(slide, tx, y_cur, tw, t_h, title_text, theme, title_pt, accent_hl, bold=True, line_spacing=1.22, margin_l=0.0)
+        _add_jp_textbox(slide, tx, y_cur, tw, t_h, title_text, theme, title_pt, accent_hl if is_dark_cover else primary_ink, bold=True, line_spacing=1.22, margin_l=0.0)
         y_cur += t_h + 0.16
         _add_hline(slide, tx, y_cur, 2.4, accent_hl, thickness_in=0.036)
         y_cur += 0.28
 
         if subtitle_text:
-            _add_jp_textbox(slide, tx, y_cur, tw, 1.05, subtitle_text, theme, 15.5, "#F1F5F9", line_spacing=1.38, margin_l=0.0)
+            _add_jp_textbox(slide, tx, y_cur, tw, 1.05, subtitle_text, theme, 15.5, sub_ink, line_spacing=1.38, margin_l=0.0)
             y_cur += 1.08
 
         if cover_bullets:
-            _add_jp_bullets(slide, tx, y_cur, tw, 0.90, cover_bullets[:2], theme, font_pt=13.0, color_hex="#E2ECF5", space_after_pt=4.0)
+            _add_jp_bullets(slide, tx, y_cur, tw, 0.90, cover_bullets[:2], theme, font_pt=13.0, color_hex=meta_ink, space_after_pt=4.0)
             rendered.add("bullets")
 
         meta_lines = [p for p in [jp_date, org, presenter] if p]
         if meta_lines:
             _add_jp_textbox(
                 slide, tx, 4.78, tw, 0.95,
-                "\n".join(meta_lines), theme, 13.0, "#E2ECF5", line_spacing=1.35, margin_l=0.0
+                "\n".join(meta_lines), theme, 13.0, meta_ink, line_spacing=1.35, margin_l=0.0
             )
         if conf:
             _add_jp_textbox(
@@ -1469,8 +1589,11 @@ def _render_cover(slide, prs, sl: dict[str, Any], meta: dict[str, Any], theme: d
             _add_flat_rect(slide, 0.0, h_in * 0.64, split_x * 0.62, h_in * 0.36, fill_hex=pal["accent"])
             _add_flat_rect(slide, split_x * 0.62, h_in * 0.64, split_x * 0.38, h_in * 0.36, fill_hex=pal["accent_graphic"])
             _add_flat_rect(slide, split_x * 0.62, h_in * 0.44, split_x * 0.38, h_in * 0.20, fill_hex=_blend_hex(pal["dark_primary"], pal["accent_graphic"], 0.45))
-            # Subtle vertical white hairline rhythm on left panel
-            _add_vline(slide, 0.58, 0.72, 2.20, pal["accent_graphic"], thickness_in=0.032)
+            # Optional crisp secondary brand rule for two-color corporate brands
+            if pal.get("accent_secondary"):
+                _add_hline(slide, 0.0, h_in * 0.64 - 0.05, split_x * 0.62, pal["accent_secondary"], thickness_in=0.055)
+            # Subtle vertical accent hairline rhythm on left panel
+            _add_vline(slide, 0.58, 0.72, 2.20, pal.get("accent_secondary") or pal["accent_graphic"], thickness_in=0.032)
             panel_tag = (sl.get("cover_tagline") or meta.get("english_name") or "COMPANY PROFILE").strip()
             _add_jp_textbox(
                 slide, 0.82, 0.72, split_x - 1.10, 1.40,
@@ -1616,18 +1739,24 @@ def _render_divider(slide, prs, sl: dict[str, Any], meta: dict[str, Any], theme:
     x_in = theme["x_in"]
 
     bgs = theme.get("backgrounds") or {}
+    pm = theme.get("pptx_master") or {}
     div_bg = bgs.get("divider")
-    div_style = (sl.get("divider_style") or ("template" if div_bg else "light")).strip().lower()
+    use_pptx_master_div = bool(pm.get("enabled")) and not div_bg
+    div_style = (sl.get("divider_style") or ("template" if (div_bg or use_pptx_master_div) else "light")).strip().lower()
     sec = (sl.get("section") or ("APPENDIX" if sl.get("is_appendix") or sl.get("layout") == "appendix_divider" else "")).strip()
     title = (sl.get("title") or "参考資料").strip()
     sub = (sl.get("subtitle") or sl.get("lead_message") or "").strip()
 
-    if div_style == "template" and _add_full_bleed_bg(slide, prs, div_bg):
+    if div_style == "template" and (use_pptx_master_div or _add_full_bleed_bg(slide, prs, div_bg)):
+        is_dark_div = True if div_bg else bool(pm.get("divider_is_dark", False))
         tx = 0.85
-        tw = float(bgs.get("divider_text_w_in", 7.80))
-        accent_hl = pal["accent_secondary"] or "#FFFFFF"
+        tw = float(bgs.get("divider_text_w_in", w_in - 1.70 if use_pptx_master_div else 7.80))
+        sec_clr = "#FFFFFF" if is_dark_div else pal["accent_text"]
+        title_clr = (pal["accent_secondary"] or "#FFFFFF") if is_dark_div else pal["text"]
+        sub_clr = "#E2ECF5" if is_dark_div else pal["text_sub"]
+        page_clr = "#D8E8F4" if is_dark_div else pal["muted"]
         if sec:
-            _add_jp_textbox(slide, tx, 2.22, tw, 0.50, sec, theme, 20.0, "#FFFFFF", bold=True, margin_l=0.0)
+            _add_jp_textbox(slide, tx, 2.22, tw, 0.50, sec, theme, 20.0, sec_clr, bold=True, margin_l=0.0)
             y_t = 2.82
         else:
             y_t = 2.60
@@ -1635,11 +1764,11 @@ def _render_divider(slide, prs, sl: dict[str, Any], meta: dict[str, Any], theme:
         t_units_per_line = max(8.0, (tw * 72.0 * 0.96) / max(14.0, t_pt * 1.02))
         t_lines = 1 if _cjk_visual_units(title) <= t_units_per_line else 2
         t_h = 0.72 if t_lines == 1 else 1.44
-        _add_jp_textbox(slide, tx, y_t, tw, t_h, title, theme, t_pt, accent_hl, bold=True, line_spacing=1.22, margin_l=0.0)
+        _add_jp_textbox(slide, tx, y_t, tw, t_h, title, theme, t_pt, title_clr, bold=True, line_spacing=1.22, margin_l=0.0)
         if sub:
-            _add_jp_textbox(slide, tx, y_t + t_h + 0.18, tw, 0.78, sub, theme, 15.0, "#E2ECF5", line_spacing=1.35, margin_l=0.0)
+            _add_jp_textbox(slide, tx, y_t + t_h + 0.18, tw, 0.78, sub, theme, 15.0, sub_clr, line_spacing=1.35, margin_l=0.0)
         if theme["show_footer"] and theme["show_page_number"]:
-            _add_jp_textbox(slide, tx, h_in - 0.52, 0.80, 0.28, str(sl["index"]), theme, theme["footer_pt"], "#D8E8F4", margin_l=0.0)
+            _add_jp_textbox(slide, tx, h_in - 0.52, 0.80, 0.28, str(sl["index"]), theme, theme["footer_pt"], page_clr, margin_l=0.0)
         return set()
 
     is_dark = div_style == "dark"
@@ -2514,18 +2643,23 @@ def _render_closing(slide, prs, sl: dict[str, Any], meta: dict[str, Any], theme:
     rendered: set[str] = set()
 
     bgs = theme.get("backgrounds") or {}
+    pm = theme.get("pptx_master") or {}
     close_bg = bgs.get("closing")
-    close_style = (sl.get("closing_style") or ("template" if close_bg else "light")).strip().lower()
+    use_pptx_master_close = bool(pm.get("enabled")) and not close_bg
+    close_style = (sl.get("closing_style") or ("template" if (close_bg or use_pptx_master_close) else "light")).strip().lower()
     title = (sl.get("title") or meta.get("organization") or "ご清聴ありがとうございました").strip()
     contact_lines = [str(b) for b in (sl.get("bullets") or []) if str(b).strip()]
     if contact_lines:
         rendered.add("bullets")
 
-    if close_style == "template" and _add_full_bleed_bg(slide, prs, close_bg):
+    if close_style == "template" and (use_pptx_master_close or _add_full_bleed_bg(slide, prs, close_bg)):
+        is_dark_close = True if close_bg else bool(pm.get("closing_is_dark", False))
         tx = 0.85
-        tw = float(bgs.get("divider_text_w_in", 7.80))
-        accent_hl = pal["accent_secondary"] or "#FFFFFF"
-        _add_jp_textbox(slide, tx, 2.20, tw, 0.86, title, theme, 32.0, "#FFFFFF", bold=True, margin_l=0.0)
+        tw = float(bgs.get("divider_text_w_in", w_in - 1.70 if use_pptx_master_close else 7.80))
+        title_clr = "#FFFFFF" if is_dark_close else pal["text"]
+        accent_hl = (pal["accent_secondary"] or "#FFFFFF") if is_dark_close else pal["accent_text"]
+        body_clr = "#E2ECF5" if is_dark_close else pal["text_sub"]
+        _add_jp_textbox(slide, tx, 2.20, tw, 0.86, title, theme, 32.0, title_clr, bold=True, margin_l=0.0)
         _add_hline(slide, tx, 3.16, 2.6, accent_hl, thickness_in=0.040)
         y_c = 3.46
         if sl.get("subtitle"):
@@ -2535,7 +2669,7 @@ def _render_closing(slide, prs, sl: dict[str, Any], meta: dict[str, Any], theme:
             _add_jp_textbox(
                 slide, tx, y_c, tw, 2.00,
                 "\n".join(_strip_manual_bullet(c) for c in contact_lines),
-                theme, 13.0, "#E2ECF5", line_spacing=1.45, margin_l=0.0
+                theme, 13.0, body_clr, line_spacing=1.45, margin_l=0.0
             )
         return rendered
 
@@ -2630,6 +2764,66 @@ def build_plan(slide: dict[str, Any], style: dict[str, Any]) -> ZonePlan:
     return ZonePlan(template="single", slots={"main": ["callout", "quote", "bullets", "code_block", "images"]})
 
 
+def _normalize_diagram_shapes_jp(slide, prs, start_idx: int, theme: dict[str, Any]) -> None:
+    """Enforce jp-corporate XML invariants (>= min_pt, <a:ea>, <a:cs>, ja-JP, kinsoku) on diagram_engine shapes."""
+    min_pt = float(theme["min_pt"])
+    ea_font = theme["font"]
+    latin_font = theme["latin_font"]
+    lang = theme["lang"]
+    slide_w_emu = int(prs.slide_width)
+    slide_h_emu = int(prs.slide_height)
+
+    for sh in list(slide.shapes)[start_idx:]:
+        tfs: list[tuple[Any, bool]] = []
+        if sh.has_text_frame:
+            tfs.append((sh.text_frame, True))
+        if sh.has_table:
+            for row in sh.table.rows:
+                for cell in row.cells:
+                    tfs.append((cell.text_frame, False))
+
+        for tf, is_shape in tfs:
+            if not tf.text.strip():
+                continue
+            was_bumped = False
+            for p in tf.paragraphs:
+                _set_kinsoku(p)
+                for run in p.runs:
+                    if not run.text.strip():
+                        continue
+                    if run.font.size is None or run.font.size.pt < min_pt - 1e-6:
+                        run.font.size = Pt(min_pt)
+                        was_bumped = True
+                    run.font.name = latin_font
+                    rPr = run._r.get_or_add_rPr()
+                    rPr.set("lang", lang)
+                    rPr.set("altLang", "en-US")
+                    latin = rPr.find(qn("a:latin"))
+                    if latin is None:
+                        latin = etree.SubElement(rPr, qn("a:latin"))
+                    latin.set("typeface", latin_font)
+                    for tag in ("a:ea", "a:cs"):
+                        old = rPr.find(qn(tag))
+                        if old is not None:
+                            rPr.remove(old)
+                    ea = etree.Element(qn("a:ea"))
+                    ea.set("typeface", ea_font)
+                    cs = etree.Element(qn("a:cs"))
+                    cs.set("typeface", ea_font)
+                    latin.addnext(ea)
+                    ea.addnext(cs)
+
+            # Gently expand compact edge-label pills whose font was bumped up to min_pt so Japanese text never clips
+            if was_bumped and is_shape and sh.height < Inches(0.45) and sh.width < Inches(2.50):
+                extra_w = int(round(0.36 * EMU_PER_INCH))
+                extra_h = int(round(0.10 * EMU_PER_INCH))
+                new_w = min(slide_w_emu, sh.width + extra_w)
+                new_h = min(slide_h_emu, sh.height + extra_h)
+                new_l = max(0, min(slide_w_emu - new_w, sh.left - extra_w // 2))
+                new_t = max(0, min(slide_h_emu - new_h, sh.top - extra_h // 2))
+                sh.left, sh.top, sh.width, sh.height = new_l, new_t, new_w, new_h
+
+
 def _render_diagram_if_supported(slide, prs, sl: dict[str, Any], body: dict[str, float], theme: dict[str, Any]) -> bool:
     dg_path = _HERE / "diagram_engine.py"
     if not dg_path.exists():
@@ -2645,11 +2839,60 @@ def _render_diagram_if_supported(slide, prs, sl: dict[str, Any], body: dict[str,
         "language": "ja",
         "min_font_pt": theme["min_pt"],
     }
-    return bool(dg.render_diagram_body(slide, prs, sl, dg_ctx, body["x"], body["top"], body["w"], body["h"], is_dark=False))
+    before_count = len(slide.shapes)
+    ok = bool(dg.render_diagram_body(slide, prs, sl, dg_ctx, body["x"], body["top"], body["w"], body["h"], is_dark=False))
+    if ok:
+        _normalize_diagram_shapes_jp(slide, prs, before_count, theme)
+    return ok
+
+
+def _clear_existing_slides(prs) -> None:
+    """Remove sample slides from a loaded template .pptx while keeping Slide Master, Layouts, and Theme intact."""
+    sldIdLst = prs.slides._sldIdLst
+    for sldId in list(sldIdLst):
+        rId = sldId.rId
+        try:
+            prs.part.drop_rel(rId)
+        except Exception:
+            pass
+        sldIdLst.remove(sldId)
+
+
+def _strip_empty_placeholders(slide) -> None:
+    """Delete unpopulated placeholder prompt boxes ('Click to add title') while keeping template visual graphics."""
+    for sh in list(slide.shapes):
+        if sh.is_placeholder:
+            try:
+                sp = sh._element
+                sp.getparent().remove(sp)
+            except Exception:
+                pass
+
+
+def _pick_template_slide_layout(prs, layout_name: str, pm: dict[str, Any]):
+    """Select the matching SlideLayout from a preserved .pptx template master."""
+    n_layouts = len(prs.slide_layouts)
+    default_blank = prs.slide_layouts[6] if n_layouts > 6 else prs.slide_layouts[0]
+    if not pm.get("enabled"):
+        return default_blank
+
+    lmap = pm.get("layout_map") or {}
+    if layout_name == "cover":
+        idx = lmap.get("cover", 0)
+    elif layout_name in ("section_divider", "appendix_divider"):
+        idx = lmap.get("section_divider", lmap.get("cover", 0))
+    elif layout_name == "closing":
+        idx = lmap.get("closing", lmap.get("section_divider", 6 if n_layouts > 6 else 0))
+    else:
+        idx = lmap.get("content", lmap.get("blank", 6 if n_layouts > 6 else 0))
+
+    if isinstance(idx, int) and 0 <= idx < n_layouts:
+        return prs.slide_layouts[idx]
+    return default_blank
 
 
 def render(prs, spec: dict[str, Any], style: dict[str, Any]) -> list[str]:
-    """Render all slides in `spec` using Human-Grade Japanese Corporate layouts."""
+    """Render all slides in `spec` using Japanese Corporate layouts (with optional native .pptx/.pdf template support)."""
     theme = _resolve_theme(spec, style)
     _patch_presentation_theme(prs, ea_font=theme["font"], latin_font=theme["latin_font"])
 
@@ -2658,16 +2901,27 @@ def render(prs, spec: dict[str, Any], style: dict[str, Any]) -> list[str]:
     slides = spec.get("slides") or []
     total_slides = len(slides)
     lang = spec.get("language") or "ja"
-    blank_layout = prs.slide_layouts[6] if len(prs.slide_layouts) > 6 else prs.slide_layouts[0]
+    pm = theme.get("pptx_master") or {}
+    preserve_master = bool(pm.get("enabled"))
+
+    # When loaded from an existing .pptx template, clear sample slides while keeping Master + Layouts + Theme
+    if preserve_master and len(prs.slides) > 0:
+        _clear_existing_slides(prs)
+
     warnings: list[str] = []
 
     for sl in slides:
-        slide = prs.slides.add_slide(blank_layout)
-        bg = slide.background.fill
-        bg.solid()
-        bg.fore_color.rgb = _rgb(pal["background"])
-
         layout_name = (sl.get("layout") or "bullets").strip().lower()
+        slide_layout_obj = _pick_template_slide_layout(prs, layout_name, pm)
+        slide = prs.slides.add_slide(slide_layout_obj)
+
+        if preserve_master:
+            _strip_empty_placeholders(slide)
+        else:
+            bg = slide.background.fill
+            bg.solid()
+            bg.fore_color.rgb = _rgb(pal["background"])
+
         rendered_keys: set[str] = set()
 
         if layout_name == "cover":

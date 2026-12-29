@@ -33,6 +33,7 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 - `diagram_policy`: tùy chọn `auto` (mặc định: input điểm >= 45 tự xét vẽ biểu đồ/sơ đồ) | `off` | `force`.
 - `requested_visual` / `want_chart`: tùy chọn khi người dùng yêu cầu rõ loại hình (vd `horizontal_bar`, `vertical_bar`, `timeline`, `pipeline`, `funnel`, `matrix_2x2`, `flywheel`, `pillars`, `table`).
 - `brand` / `brand_kit_path`: tùy chọn (mở khóa `brands/<company>.yaml` cho slide doanh nghiệp có logo).
+- `template_source` / `template_pptx` + `template_mode`: tùy chọn khi người dùng cung cấp file template mẫu (`.pptx`, `.potx`, `.pdf`, `.png`/`.jpg`) — chọn 1 trong 3 chế độ `exact` (giữ nguyên Slide Master / nền gốc) | `hybrid` *(mặc định: giữ khung nhận diện & vùng an toàn, dựng thân nội dung anti-slop)* | `tokens_only` (chỉ trích màu/font, không sao chép nền/logo bản quyền).
 - `surface_mode`: tùy chọn `light` | `dark` | `mixed` | `auto` (khi set up brand/deck mới mà thiếu → **hỏi người dùng chọn nền sáng hay nền tối trước khi render**; giá trị `ask` trong template nghĩa là chưa hỏi).
 
 ## Workflow PDF → HTML
@@ -41,6 +42,14 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 3. Đọc `.anti-slop/pdf-html/report.json` trước khi bàn giao. `structured_html` dùng luật HTML đã ánh xạ từ style pack; `source_page` giữ hình trang PDF khi cấu trúc hoặc nội dung chưa đủ căn cứ. Không dùng lại template gallery làm thiết kế slide đầu ra.
 
 ## Workflow `GUARD`
+0. **Template Extraction Gate (bắt buộc khi người dùng đưa file mẫu `.pptx`/`.potx`/`.pdf`/ảnh):**
+   - Chạy `extract_template.py` trước khi lập `slide_spec.json` để trích thật Slide Master, layout vai trò (`cover`/`divider`/`content`/`closing`), bảng màu, và vùng an toàn `safe_zones` (tránh AI tự vẽ lại bản na ná):
+     ```powershell
+     python skills/slide-slop/scripts/extract_template.py `
+       --input <template_file> --mode <exact|hybrid|tokens_only> `
+       --out-profile .anti-slop/template_profile.json
+     ```
+   - Nếu người dùng chưa nêu rõ mức giữ template → hỏi chọn `hybrid` (khuyên dùng), `exact`, hay `tokens_only`. Truyền `brand.template_profile` (hoặc dùng `--inject-spec`) vào `slide_spec.json`.
 1. **Complexity & Diagram Gate (input độ phức tạp cao — kit chính Mermaid IR):**
    ```powershell
    python skills/slide-slop/scripts/diagram_planner.py `
