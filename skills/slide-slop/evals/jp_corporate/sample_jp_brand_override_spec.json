@@ -1,0 +1,80 @@
+{
+  "style_id": "jp-corporate",
+  "aspect_ratio": "16:9",
+  "language": "ja",
+  "output_path": ".anti-slop/jp_corporate_eval/company_intro_override.pptx",
+  "meta": {
+    "title": "会社紹介資料",
+    "subtitle": "データと実装力で日本企業の業務変革を支援する",
+    "presenter": "エンタープライズ事業本部",
+    "organization": "株式会社サンプルイノベーション",
+    "date_stamp": "2026-12-28",
+    "confidential_label": "社外秘"
+  },
+  "brand": {
+    "logo_position": "top_right",
+    "logo_height_in": 0.34,
+    "show_page_number": true,
+    "palette_override": {
+      "primary": "#004C70"
+    }
+  },
+  "slides": [
+    {
+      "index": 1,
+      "section": "株式会社〇〇 御中",
+      "layout": "cover",
+      "title": "株式会社サンプルイノベーション 会社紹介資料",
+      "subtitle": "日越ハイブリッド開発体制による高品質SI・AI導入支援",
+      "status_badge": "最新版"
+    },
+    {
+      "index": 2,
+      "section": "01 会社概要",
+      "layout": "profile_table",
+      "title": "会社概要",
+      "lead_message": "東京本社とベトナム開発拠点の連携により、要件定義から運用保守まで一貫対応。",
+      "table": {
+        "headers": ["項目", "内容"],
+        "rows": [
+          ["社名", "株式会社サンプルイノベーション（Sample Innovation Inc.）"],
+          ["設立", "2018年4月2日"],
+          ["資本金", "1億5,000万円"],
+          ["従業員数", "180名（日本拠点 45名／ベトナム拠点 135名）"],
+          ["主要事業", "業務システム受託開発・AI検索基盤導入支援・クラウド運用保守"],
+          ["認証取得", "ISMS（ISO/IEC 27001）・プライバシーマーク"]
+        ]
+      },
+      "source_citation": "※ 従業員数・拠点情報は2026年12月末時点（グループ連結）。"
+    },
+    {
+      "index": 3,
+      "section": "02 数字で見る当社",
+      "layout": "kpi_highlights",
+      "title": "数字で見る株式会社サンプルイノベーション",
+      "lead_message": "継続取引率94%を支える日本語対応力と品質保証体制。",
+      "kpis": [
+        {"label": "累計導入企業", "value": "120社", "note": "製造・金融・流通中心"},
+        {"label": "顧客継続率", "value": "94.2%", "note": "直近3年間平均"},
+        {"label": "JLPT N2以上比率", "value": "62%", "note": "BrSE・PM全員N1/N2"},
+        {"label": "SLA達成率", "value": "99.95%", "note": "運用保守対象全案件"}
+      ],
+      "bullets": [
+        "日本側PM・ベトナム側BrSEの二重レビューにより仕様認識ズレを防止",
+        "全案件で自動テスト・セキュリティ診断を標準工程に組み込み"
+      ],
+      "source_citation": "※ 集計期間：2024年1月〜2026年12月末時点（自社運用案件ベース）。"
+    },
+    {
+      "index": 4,
+      "layout": "closing",
+      "title": "株式会社サンプルイノベーション",
+      "subtitle": "まずはお気軽にご相談ください",
+      "bullets": [
+        "所在地：東京都港区〇〇 1-2-3 サンプルビル 8F",
+        "お問い合わせ：contact@example.co.jp",
+        "Web：https://example.co.jp"
+      ]
+    }
+  ]
+}
