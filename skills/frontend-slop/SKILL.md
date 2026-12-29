@@ -5,4 +5,4 @@ description: Prevent (GUARD) and fix (FIX) AI slop in frontend UI code (HTML/CSS
 
 # Frontend Slop (Sprint 5 — `26/01–01/02`)
 
-Stub sẵn sàng cho Sprint 5. Luôn gọi `style-router` trước khi triển khai.
+Stub sẵn sàng cho Sprint 5. Bắt buộc gọi `style-router` trước và chỉ chạy khi `.anti-slop/routing_plan.json` có `status == "ROUTED"` (nếu `NEEDS_INPUT`/`DISAMBIGUATE` phải hỏi lại và gọi lại router; ưu tiên `prompt người dùng > layout > default`).

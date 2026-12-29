@@ -20,8 +20,10 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 - **Không đọc** `docs/`, `evals/`, `.anti-slop/research*`, hoặc các `skills/slide-slop/styles/*.yaml` khác trừ khi người dùng yêu cầu đổi style / chạy eval.
 
 ## Pre-flight Check
-1. Đọc `.anti-slop/routing_plan.json` (nếu chưa có → gọi `skills/style-router/SKILL.md` trước).
-2. Nạp `skills/slide-slop/references/base_rules.yaml` và đúng 1 `style_file` được chọn trong `skills/slide-slop/styles/`.
+1. **Cổng `style-router` bắt buộc (ưu tiên `prompt người dùng > layout > default`):**
+   - Đọc `.anti-slop/routing_plan.json`. Nếu chưa có file, hoặc `status != "ROUTED"` (`NEEDS_INPUT` / `DISAMBIGUATE`), hoặc người dùng vừa đổi yêu cầu/phong cách → **gọi `skills/style-router/SKILL.md` trước** (`core/route_request.py --validate`).
+   - Khi router trả `NEEDS_INPUT` hoặc `DISAMBIGUATE` (`retry_required: true`), dừng hỏi người dùng rồi **gọi lại router** với thông tin đã bổ sung; không tự chọn phong cách thay người dùng.
+2. Chỉ sau khi `status == "ROUTED"`: nạp `skills/slide-slop/references/base_rules.yaml` và đúng 1 `style_file` được chọn trong `skills/slide-slop/styles/`. Khi render, giữ đúng thứ tự ưu tiên cấu hình: **prompt người dùng / `spec` override > layout (`style_file`) > default**.
 3. Kiểm tra output phiên trước (nếu có): `.anti-slop/diagram_plan.json`, `.anti-slop/clarifications.json`, `.anti-slop/anti_fab_report.json`.
 4. **Hỏi nền khi set up brand/deck mới (bắt buộc nếu chưa có `surface_mode`):** hỏi rõ người dùng muốn **nền sáng (`light`)**, **nền tối (`dark`)**, hay **kết hợp (`mixed`: cover/closing tối, nội dung sáng)** — không tự đoán; ghi câu trả lời vào `surface_mode` trong `brand_kit.yaml` / `brand` block (hoặc dùng `/ask_question`). Nếu người dùng chưa yêu cầu đổi màu nền khi chạy `western-keynote` thuần, giữ mặc định nền tối `#0B0D10`.
 
