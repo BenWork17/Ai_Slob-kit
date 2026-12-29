@@ -277,7 +277,9 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
             clean_imgs.append({"path": img_path, "caption": img.get("caption", ""), "fit": img.get("fit", "contain")})
         sl["images"] = clean_imgs
 
-        if style.get("require_citation") and not sl["source_citation"] and layout in {"table", "chart", "metric_chart"}:
+        if style.get("require_citation") and not sl["source_citation"] and (
+            layout in {"table", "chart", "metric_chart"} or str(layout).startswith("diagram_")
+        ):
             warnings.append(f"slide {idx}: style '{s['style_id']}' requires source_citation")
 
         normalized_slides.append(sl)
@@ -338,6 +340,8 @@ def default_build_plan(slide: dict[str, Any], style: dict[str, Any]) -> ZonePlan
 
 def find_unrendered_keys(slide: dict[str, Any], rendered_keys: set[str]) -> list[str]:
     """Report non-empty tracked content keys that a layout plan forgot to place in any zone."""
+    if "diagram" in rendered_keys:
+        return []
     missing: list[str] = []
     for key in TRACKED_CONTENT_KEYS:
         val = slide.get(key)
@@ -399,7 +403,10 @@ def plan_slide_zones(
     warnings: list[str] = []
 
     for sl in spec["slides"]:
-        plan = planner(sl, style)
+        if str(sl.get("layout") or "").startswith("diagram_"):
+            plan = ZonePlan(template="single", slots={"main": ["diagram"]})
+        else:
+            plan = planner(sl, style)
         if plan.template not in ZONE_TEMPLATES:
             warnings.append(f"slide {sl['index']}: unknown template '{plan.template}' -> fallback 'single'")
             plan = ZonePlan(template="single", slots=plan.slots)
@@ -418,7 +425,7 @@ def plan_slide_zones(
                 elif k == "callout" and sl.get("callout"):
                     if estimate_text_overflow(sl["callout"], rect[2], rect[3], max(11, body_pt - 2), lang):
                         warnings.append(f"slide {sl['index']} zone '{z_name}': callout may overflow")
-                if sl.get(k) or k in {"title", "subtitle", "meta"}:
+                if k == "diagram" or sl.get(k) or k in {"title", "subtitle", "meta"}:
                     rendered.add(k)
 
         missing = find_unrendered_keys(sl, rendered)
@@ -665,6 +672,28 @@ def _render_item_in_rect(slide, key: str, rect: tuple[float, float, float, float
     body_pt = float(brand["layout"]["body_pt"])
     title_pt = float(brand["layout"]["title_pt"])
 
+    if key == "diagram":
+        dg_path = LAYOUTS_DIR / "diagram_engine.py"
+        if not dg_path.exists():
+            return False
+        dg_spec = importlib.util.spec_from_file_location("slide_diagram_engine", dg_path)
+        if not dg_spec or not dg_spec.loader:
+            return False
+        dg = importlib.util.module_from_spec(dg_spec)
+        dg_spec.loader.exec_module(dg)
+        l_in, t_in, w_in, h_in = rect
+        bg_hex = str(palette.get("background", "#FFFFFF")).lstrip("#")
+        try:
+            is_dark = (0.299 * int(bg_hex[0:2], 16) + 0.587 * int(bg_hex[2:4], 16) + 0.114 * int(bg_hex[4:6], 16)) < 90
+        except Exception:
+            is_dark = False
+        dg_ctx = {
+            "palette": palette,
+            "font_family": font,
+            "language": str(brand.get("language") or "vi"),
+            "min_font_pt": float(brand.get("min_font_pt") or 10),
+        }
+        return bool(dg.render_diagram_body(slide, None, sl, dg_ctx, l_in, t_in, w_in, h_in, is_dark=is_dark))
     if key == "title":
         _add_textbox(slide, rect, sl["title"], font, max(title_pt, 32) if is_cover else title_pt, palette["text"], bold=True)
         return True
@@ -722,6 +751,66 @@ def _render_item_in_rect(slide, key: str, rect: tuple[float, float, float, float
     return False
 
 
+def set_notes(slide, notes_text: str) -> None:
+    if notes_text:
+        tf = slide.notes_slide.notes_text_frame
+        tf.text = notes_text
+
+
+# ---------------------------------------------------------------------------
+# 2b. Backward-compatible public render helpers (used by custom layouts,
+#     diagram_engine and M4/brand tooling)
+# ---------------------------------------------------------------------------
+
+def hex_to_rgb(hex_color: str):
+    return _hex_to_rgb(hex_color)
+
+
+def add_blank_slide(prs):
+    layout = prs.slide_layouts[6] if len(prs.slide_layouts) > 6 else prs.slide_layouts[0]
+    return prs.slides.add_slide(layout)
+
+
+def set_slide_background(slide, hex_color: str) -> None:
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = _hex_to_rgb(hex_color)
+
+
+def add_textbox(slide, left_in: float, top_in: float, width_in: float, height_in: float,
+                text: str, font_family: str, font_pt: float, color_hex: str,
+                bold: bool = False, align: str = "left"):
+    return _add_textbox(slide, (left_in, top_in, width_in, height_in), text, font_family, font_pt, color_hex, bold=bold, align=align)
+
+
+def add_bullets(slide, left_in: float, top_in: float, width_in: float, height_in: float,
+                bullets: list[str], font_family: str, font_pt: float, color_hex: str) -> None:
+    _add_bullets(slide, (left_in, top_in, width_in, height_in), bullets, font_family, font_pt, color_hex)
+
+
+def add_table(slide, left_in: float, top_in: float, width_in: float, height_in: float,
+              table_data: dict[str, Any], brand: dict[str, Any]) -> None:
+    _add_table(slide, (left_in, top_in, width_in, height_in), table_data, brand)
+
+
+def add_bar_chart(slide, left_in: float, top_in: float, width_in: float, height_in: float,
+                  chart_data_dict: dict[str, Any], brand: dict[str, Any]) -> None:
+    _add_bar_chart(slide, (left_in, top_in, width_in, height_in), chart_data_dict, brand)
+
+
+def add_image_safe(slide, left_in: float, top_in: float, max_w_in: float, max_h_in: float,
+                   img_info: dict[str, Any], brand: dict[str, Any]) -> None:
+    _add_image_safe(slide, (left_in, top_in, max_w_in, max_h_in), img_info, brand)
+
+
+def render_default_slides(prs, spec: dict[str, Any]) -> None:
+    """Backward-compatible wrapper around declarative ZonePlan renderer."""
+    style, _ = load_style(spec.get("style_id") or "standard-clean")
+    if not spec.get("brand") or not spec.get("meta"):
+        spec, _ = resolve_defaults(spec, style)
+    render_deck(prs, spec, style)
+
+
 # ---------------------------------------------------------------------------
 # 3. Public declarative renderer + FIX utilities + CLI
 # ---------------------------------------------------------------------------
@@ -745,7 +834,8 @@ def render_deck(
     plan_fn: Callable[[dict[str, Any], dict[str, Any]], ZonePlan] | None = None,
 ) -> list[str]:
     """Render every slide using declarative ZonePlans; returns overflow/unrendered warnings."""
-    brand = spec["brand"]
+    brand = dict(spec["brand"])
+    brand["language"] = spec.get("language", "vi")
     meta = spec["meta"]
     w_in = prs.slide_width / 914400.0
     h_in = prs.slide_height / 914400.0
@@ -756,7 +846,10 @@ def render_deck(
     for sl in spec["slides"]:
         layout_obj = prs.slide_layouts[6] if len(prs.slide_layouts) > 6 else prs.slide_layouts[0]
         slide = prs.slides.add_slide(layout_obj)
-        plan = planner(sl, style)
+        if str(sl.get("layout") or "").startswith("diagram_"):
+            plan = ZonePlan(template="single", slots={"main": ["diagram"]})
+        else:
+            plan = planner(sl, style)
         if plan.template not in ZONE_TEMPLATES:
             warnings.append(f"slide {sl['index']}: unknown template '{plan.template}' -> fallback 'single'")
             plan = ZonePlan(template="single", slots=plan.slots)
@@ -768,7 +861,7 @@ def render_deck(
         body_pt = float((brand.get("layout") or {}).get("body_pt", 16))
         lang = spec["language"]
         for zone_name, keys in plan.normalized_slots().items():
-            active_keys = [k for k in keys if (k in {"title", "subtitle", "meta"} or bool(sl.get(k)))]
+            active_keys = [k for k in keys if (k in {"title", "subtitle", "meta", "diagram"} or bool(sl.get(k)))]
             if not active_keys:
                 continue
             z_left, z_top, z_w, z_h = resolve_zone_rect(w_in, h_in, brand, plan.template, zone_name)
@@ -852,10 +945,7 @@ def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: b
 
     prs = new_presentation(spec)
     used_layout = "default"
-    if mod is not None and plan_fn is not None:
-        warnings.extend(render_deck(prs, spec, style, plan_fn=plan_fn))
-        used_layout = module_name
-    elif mod is not None and hasattr(mod, "render"):
+    if mod is not None and hasattr(mod, "render"):
         try:
             extra = mod.render(prs, spec, style)
             if isinstance(extra, list):
@@ -863,10 +953,13 @@ def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: b
             used_layout = module_name
         except NotImplementedError:
             warnings.append(f"layout '{module_name}' not implemented yet -> used default ZonePlan renderer")
-            warnings.extend(render_deck(prs, spec, style))
+            warnings.extend(render_deck(prs, spec, style, plan_fn=plan_fn))
+    elif mod is not None and plan_fn is not None:
+        warnings.extend(render_deck(prs, spec, style, plan_fn=plan_fn))
+        used_layout = module_name
     else:
         warnings.append(f"layout file '{module_name}.py' missing -> used default ZonePlan renderer")
-        warnings.extend(render_deck(prs, spec, style))
+        warnings.extend(render_deck(prs, spec, style, plan_fn=plan_fn))
 
     target_out.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(target_out))

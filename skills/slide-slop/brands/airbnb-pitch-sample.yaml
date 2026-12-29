@@ -1,0 +1,54 @@
+# Brand kit modeled on the publicly documented Airbnb 2009 Pitch Deck (AirBed & Breakfast):
+# minimalist white canvas, high-contrast charcoal typography, muted corporate blue accents,
+# consistent corner wordmark logo (zero purple gradients, zero emoji).
+# Swap the 3 PNG paths below (or copy this file) to apply any real company's logo.
+schema_version: "1.0"
+brand_kit_id: airbnb-pitch-sample
+sample_reference: "Airbnb 2009 Pitch Deck (AirBed & Breakfast) — minimal white/charcoal/muted-blue enterprise pitch"
+company_name: "AirBed & Breakfast"
+legal_name: "AirBed & Breakfast"
+tagline: "Book rooms with locals, rather than hotels."
+locale: vi
+
+# Logo variants (transparent-backed PNGs, 1200x320, aspect 3.75:1)
+logo_path_dark_bg: "skills/slide-slop/brands/assets/airbnb-pitch-sample/logo_dark_bg.png"
+logo_path_light_bg: "skills/slide-slop/brands/assets/airbnb-pitch-sample/logo_light_bg.png"
+logo_mono_path: "skills/slide-slop/brands/assets/airbnb-pitch-sample/logo_mono.png"
+logo_icon_path: ""
+logo_alt_text: "AirBed & Breakfast logo"
+
+# Brand palette (WCAG AA/AAA verified against #FFFFFF and #111827)
+brand_primary: "#1D6FA5"
+brand_accent: "#1D6FA5"
+neutral_dark: "#111827"
+neutral_light: "#FFFFFF"
+
+# Typography & logo layout constraints
+font_family: "Arial"
+contrast_mode: wcag_aa
+safe_margin_in: 0.55
+logo_clearspace_in: 0.30
+min_logo_height_in: 0.52
+luminance_threshold: 0.179
+
+# Normalized positions compatible with pptx_adapter.py enum
+logo_position_by_layout:
+  cover: top_left
+  content: top_left
+  section_divider: center
+  closing_cta: top_left
+
+palette:
+  background: "#FFFFFF"
+  text: "#222222"
+  accent: "#1D6FA5"
+  accent_soft: "#EFF6FF"
+  alert: "#B91C1C"
+  muted: "#6B7280"
+  surface: "#F8FAFC"
+  border: "#E2E8F0"
+  bg_dark: "#111827"
+  text_on_dark: "#FFFFFF"
+  muted_on_dark: "#CBD5E1"
+  accent_on_dark: "#38BDF8"
+  surface_on_dark: "#1F2937"

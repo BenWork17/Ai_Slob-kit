@@ -1,0 +1,258 @@
+# Quy tắc Đánh giá & Vẽ Biểu đồ / Sơ đồ cho slide-slop
+# Load Scope: nạp khi input độ phức tạp cao, người dùng yêu cầu trực quan hóa, hoặc khi chạy scripts/diagram_planner.py.
+version: "1.2"
+purpose: "Quyết định input độ phức tạp cao có phù hợp chuyển thành biểu đồ/sơ đồ để giải thích trên slide hay không; nếu phù hợp thì chọn đúng loại hình, trích dữ liệu có căn cứ (không bịa), sinh diagram_plan.json và đưa vào slide. Khi có điểm chưa rõ -> dừng hỏi theo clarification_protocol.md."
+
+primary_kit:
+  name: "Mermaid (mermaid-js) — diagram grammar/IR làm xương sống"
+  integration: "clean-room port nội bộ (AGENTS.md #4; 100% code nội bộ, không import package/runtime ngoài)"
+  compiler_reference: "Mô hình parse_mermaid() -> AST mutable -> compile_diagram(slide, bounds, style) tham chiếu cơ chế MIT của sci-gen/diagram-pptx và mermaid2pptx"
+  adapter_script: "skills/slide-slop/scripts/mermaid_adapter.py"
+  supported_grammar: ["flowchart", "graph", "timeline", "quadrantChart", "xychart-beta"]
+  unsupported_types_require_clarification: ["sequenceDiagram", "gantt", "pie", "classDiagram", "stateDiagram", "erDiagram", "mindmap", "architecture-beta", "block-beta"]
+  custom_extensions:
+    - "%% visual: pipeline | funnel | flywheel | pillars | flowchart (Mermaid comment hợp lệ)"
+    - "%% center: <nhãn trung tâm flywheel>"
+    - "%% unit: <đơn vị>"
+    - "%% callout: <ghi chú chân slide>"
+    - "frontmatter config.themeVariables / %%{init}%% (chỉ đọc để ghi nhận, màu render luôn bị thay bằng palette brand/NDR)"
+  style_policy: "Màu từ classDef/style/themeVariables của Mermaid KHÔNG áp thô: map sang palette brand_kit/NDR; màu slop bị cấm (tím gradient #8b5cf6/#7c3aed/#a855f7/...) bị ghi đè và ghi diagnostic MM-STYLE-OVERRIDE."
+  canonical_ir: "Mọi diagram_draft (trừ bảng) đều mang mermaid_source để người dùng đọc/sửa được như code; diagram_plan.json có khóa mermaid_ir."
+
+complexity_triggers:
+  # Input được coi là độ phức tạp cao nếu tổng điểm >= min_score.
+  # Mỗi tín hiệu chỉ cộng điểm 1 lần khi đạt ngưỡng threshold; tổng chặn ở max_score.
+  min_score: 45
+  max_score: 100
+  score_levels:
+    low: 0
+    medium: 30
+    high: 45
+    very_high: 70
+  scoring:
+    numbers: 30
+    steps: 25
+    categories: 20
+    milestones: 30
+    cycle: 30
+    matrix: 30
+    dense_text: 15
+  signals:
+    numbers:
+      threshold: 3
+      weight: 30
+      description: ">= 3 số liệu/số đo có thể so sánh được (cùng đơn vị hoặc cặp nhãn–giá trị)"
+    steps:
+      threshold: 3
+      weight: 25
+      description: ">= 3 bước tuần tự / tầng kiến trúc / chặng quy trình có dấu hiệu thứ tự"
+    categories:
+      threshold: 3
+      weight: 20
+      description: ">= 3 đối tượng có quan hệ so sánh, phân cấp hoặc vị trí"
+    milestones:
+      threshold: 3
+      weight: 30
+      description: ">= 3 mốc thời gian/năm kèm mô tả sự kiện"
+    cycle:
+      threshold: 3
+      weight: 30
+      description: ">= 3 nút quan hệ vòng lặp/flywheel có tín hiệu chu trình"
+    matrix:
+      threshold: 3
+      weight: 30
+      description: ">= 3 đối tượng đặt trên 2 trục đánh đổi rõ ràng"
+    dense_text:
+      threshold: 1
+      weight: 15
+      description: ">= 3 mệnh đề số liệu + quan hệ trong cùng 1 đoạn văn/bảng"
+  explicit_override: "Nếu người dùng yêu cầu rõ ràng vẽ sơ đồ/biểu đồ (hoặc cung cấp block Mermaid hợp lệ) thì vẫn chạy decision_gate dù điểm < 45."
+
+decision_gate:
+  mode: "auto_assess_then_draw"
+  auto_draw_when_all:
+    - "Điểm độ phức tạp >= min_score (45) HOẶC người dùng yêu cầu trực quan hóa rõ ràng."
+    - "Dữ liệu/đối tượng/bước lấy trực tiếp từ input hoặc evidence_dir (không tự bịa)."
+    - "Số lượng mục chính trong khoảng 2–6 (nếu > 6 -> tách slide hoặc dùng bảng; hỏi nếu chưa rõ)."
+    - "Biểu đồ/sơ đồ giúp người xem hiểu nhanh hơn bullet text."
+    - "Đủ trường bắt buộc của loại hình: nhãn, giá trị, đơn vị (nếu có số liệu) và nguồn citation."
+    - "Không còn câu hỏi blocking=true trong clarifications."
+  ask_only_when_any:
+    - "Người dùng yêu cầu biểu đồ số nhưng input/evidence không có số liệu."
+    - "Số liệu mâu thuẫn giữa input và evidence_dir hoặc trùng nhãn khác giá trị."
+    - "Biểu đồ số thiếu đơn vị đo; ma trận thiếu nhãn trục; flywheel thiếu nhãn trung tâm."
+    - "Hai loại hình đều phù hợp và điểm gần nhau (chênh < min_margin)."
+    - "Muốn vẽ mũi tên/quy trình/vòng lặp nhưng nguồn thiếu dấu hiệu thứ tự/quan hệ."
+    - "> 6 hạng mục nhưng chưa rõ tách slide hay đổi sang bảng/top + other."
+    - "Set up brand/deck mới mà thiếu surface_mode (nền sáng/tối/kết hợp)."
+  not_suitable_when_any:
+    - "Chỉ có 1 con số đơn lẻ -> dùng hero_metric hoặc câu khẳng định lớn, không vẽ trục/bars."
+    - "Văn bản thuần cảm xúc/định tính, không có cấu trúc/quan hệ nào -> giữ statement 1 ý."
+    - "Không có dữ liệu số nhưng người dùng đòi biểu đồ số -> DỪNG HỎI theo clarification_protocol.md, không tự bịa số."
+    - "Trộn nhiều đơn vị không tương thích (vd: số nhân viên + % tăng trưởng + triệu USD) trên cùng 1 trục -> tách biểu đồ hoặc chuyển bảng/KPI cards."
+    - "Quá nhiều hạng mục (> 6) -> tách thành 2 slide hoặc dùng top + other/bảng; hỏi nếu chưa rõ."
+    - "Nguồn chỉ liệt kê rời rạc, thiếu quan hệ thứ tự/vòng lặp nhưng muốn vẽ pipeline/flywheel/timeline -> dừng hỏi, không tự nối mũi tên."
+  fallback_modes:
+    single_metric: "hero_metric"
+    unsuited_narrative: "statement / bullets"
+    mixed_units: "table hoặc nhiều small charts"
+    too_dense: "split_across_slides hoặc table"
+    missing_numeric_data: "statement + clarification blocking (không bịa số)"
+  tie_break:
+    min_margin: 12
+    on_tie: "ask_user_chart_type (clarification blocking=true với Top 2 phương án)"
+
+visual_type_selection:
+  generic_layouts:
+    horizontal_bar: "diagram_horizontal_bar"
+    vertical_bar: "diagram_vertical_bar"
+    timeline: "diagram_timeline"
+    pipeline: "diagram_pipeline"
+    funnel: "diagram_funnel"
+    matrix_2x2: "diagram_matrix"
+    flywheel: "diagram_flywheel"
+    pillars: "diagram_pillars"
+    flowchart: "diagram_flowchart"
+    table: "diagram_table"
+  horizontal_bar:
+    when: "So sánh 2–6 hạng mục cùng đơn vị (số lượng, tỷ lệ, doanh thu), tên hạng mục dài, không phải chuỗi thời gian"
+    layouts: ["diagram_horizontal_bar", "ndr_chart", "corp_kpi_dashboard"]
+    native_layout_hint: "ndr_chart"
+    required_chart_fields: ["labels", "values", "unit"]
+    recommended_optional: ["display_values", "axis_max", "source_citation"]
+    strict_rules:
+      - "Hiển thị số thực + đơn vị ngay đầu/cuối mỗi thanh; cấm trục 'Indexed Units / x100' gây mơ hồ."
+      - "Cấm đường/mũi tên nối giữa các cột khi các cột là hạng mục rời rạc."
+      - "Lưới trục mảnh, nhãn trục rõ, số liệu khớp tuyệt đối với evidence/KPI."
+      - "Trục bắt đầu từ 0, không cắt trục gây phóng đại."
+  vertical_bar:
+    when: "Chuỗi thời gian 3–6 kỳ cùng đơn vị hoặc cột ngắn cùng đơn vị"
+    layouts: ["diagram_vertical_bar", "chart", "pptx_adapter.add_bar_chart"]
+    required_chart_fields: ["labels", "values", "unit"]
+    strict_rules:
+      - "Một đơn vị duy nhất; không cắt trục Y gây phóng đại sai lệch (bắt đầu từ 0)."
+      - "Có nhãn giá trị thực + đơn vị trên mỗi cột; không tự nội suy/ngoại suy đường xu hướng."
+  timeline:
+    when: ">= 3 mốc thời gian/năm kèm mô tả sự kiện theo trình tự"
+    layouts: ["diagram_timeline", "ndr_platform"]
+    native_layout_hint: "ndr_platform"
+    required_fields: ["milestones (year, name, detail)"]
+    strict_rules:
+      - "Mũi tên nối đúng tâm chấm neo từ nút i sang nút i+1, chạm khít rìa nút (0 gap)."
+      - "Không bịa năm/mốc không có trong nguồn; giữ đúng thứ tự thời gian của nguồn."
+  pipeline:
+    when: "3–5 bước quy trình tuyến tính hoặc tầng kiến trúc có dấu hiệu thứ tự rõ trong nguồn"
+    layouts: ["diagram_pipeline", "ndr_stack", "corp_architecture"]
+    native_layout_hint: "ndr_stack"
+    required_fields: ["stages/pillars (step, name, detail)"]
+    strict_rules:
+      - "Thanh/mũi tên nối chạm khít thẻ (0 gap); chỉ nối khi nguồn có thứ tự tuần tự."
+      - "Không dùng ô vuông icon đồng dạng lặp lại vô nghĩa; không khung phụ đề rỗng."
+      - "Kế thừa chuẩn NDR: thanh flow rail mảnh không viền, nút neo thẳng dưới tâm từng thẻ."
+      - "Không tự thêm bước/khâu hoặc nối vòng lặp nếu nguồn không nêu."
+  funnel:
+    when: "3–5 tầng thu hẹp có giá trị từng tầng (TAM/SAM/SOM, conversion, phễu bán hàng)"
+    layouts: ["diagram_funnel", "corp_market_funnel"]
+    native_layout_hint: "corp_market_funnel"
+    required_fields: ["funnel (name, detail, value)"]
+    strict_rules:
+      - "Tầng thu hẹp giảm dần từ trên xuống dưới đúng thứ tự nguồn; không tự đảo thứ tự."
+      - "Giá trị từng tầng hiển thị nguyên văn + đơn vị; không tự tính % chuyển đổi nếu nguồn không cho tổng rõ ràng."
+      - "Không tự bịa thêm tầng ngoài nguồn."
+  matrix_2x2:
+    when: ">= 3 đối tượng định vị theo 2 trục đánh đổi rõ ràng có nhãn trục trong nguồn"
+    layouts: ["diagram_matrix", "corp_matrix"]
+    native_layout_hint: "corp_matrix"
+    required_fields: ["quadrants", "x_low", "x_high", "y_low", "y_high"]
+    strict_rules:
+      - "Bắt buộc có nhãn 2 trục từ nguồn; cấm tự đặt trục hoặc xếp đối tượng vào góc phần tư khi nguồn chưa nêu."
+      - "Mọi tên góc/đối tượng phải có trong nguồn."
+  flywheel:
+    when: "3–5 nút quan hệ vòng lặp nhân quả/tăng tốc có tín hiệu chu trình trong nguồn"
+    layouts: ["diagram_flywheel", "ndr_flywheel"]
+    native_layout_hint: "ndr_flywheel"
+    required_fields: ["flywheel_nodes", "flywheel_center"]
+    strict_rules:
+      - "Chỉ vẽ vòng lặp khi nguồn nêu rõ chu trình/feedback; cấm tự nối ý rời rạc thành vòng."
+      - "Dùng MSO_SHAPE.ARC mượt (không dây cung bát giác); mũi tên đúng chiều nối nút–nút; nhãn hướng ra ngoài."
+      - "Nhãn trung tâm phải có trong nguồn hoặc được người dùng xác nhận."
+  pillars:
+    when: "3–5 trụ cột/năng lực song song có mô tả (khi nguồn nêu rõ hoặc người dùng yêu cầu)"
+    layouts: ["diagram_pillars", "ndr_stack", "pillars"]
+    native_layout_hint: "ndr_stack"
+    required_fields: ["pillars (name, detail)"]
+    strict_rules:
+      - "Không tự gán tags/icon không có trong nguồn; chỉ hiển thị thông tin nguồn có."
+  flowchart:
+    when: "Mermaid flowchart/graph phân nhánh, có quyết định (diamond) hoặc luồng có vòng lặp không gom được vào pipeline/flywheel"
+    layouts: ["diagram_flowchart"]
+    mermaid_syntax: "flowchart LR|RL|TD|BT (nodes + edges + shape syntax + classDef + subgraph)"
+    required_fields: ["nodes (id, label, shape)", "edges (source, target, label?, style?)"]
+    strict_rules:
+      - "Map shape Mermaid sang autoshape native: [] rect, () round, ([]) stadium, [[]] subroutine, [()] cylinder, (()) circle, ((())) double_circle, {} diamond, {{}} hexagon, [//] parallelogram, [\\\\] trapezoid, >] flag."
+      - "Cạnh nối chạm khít biên shape (0-gap), arrowhead đúng chiều; connector hộp rect được gắn glue stCxn/endCxn để kéo hộp trong PowerPoint mũi tên bám theo."
+      - "Tối đa 6 nút/slide (vượt -> hỏi tách slide); không tự thêm nút/cạnh ngoài Mermaid IR."
+      - "Màu classDef/style/themeVariables bị ghi đè bằng palette brand/NDR; màu slop (tím #8b5cf6, gradient) bị chặn và ghi diagnostic."
+      - "Nhãn nút/cạnh phải có trong nguồn/Mermaid source; arrow chỉ nối khi Mermaid IR có cạnh tương ứng."
+  table:
+    when: "Nhiều dòng/cột chính xác, nhiều đơn vị khác nhau hoặc > 6 hạng mục cần tra cứu chi tiết"
+    layouts: ["diagram_table", "table"]
+  fallback_statement:
+    when: "Định tính thuần túy hoặc không đủ cấu trúc để vẽ"
+    layouts: ["statement", "bullets"]
+
+inference_order:
+  priority:
+    - matrix_2x2
+    - flywheel
+    - funnel
+    - timeline
+    - pipeline
+    - flowchart
+    - vertical_bar
+    - horizontal_bar
+    - pillars
+    - table
+
+diagram_quality_rules:
+  grid: "Lưới 8pt/4pt; lề an toàn đối xứng 0.55–0.70in; không tràn biên."
+  connectors: "Khớp khít rìa nút–rìa nút (zero gap); không cắt chữ; dùng đường thẳng/cung native chuẩn."
+  icons: "Không dùng ô vuông trang trí vô nghĩa lặp lại; dùng số thứ tự bước hoặc icon ngữ nghĩa có căn cứ."
+  labels: "Mọi cột/nút/nhãn có số thực + đơn vị hoặc nhãn rõ; không bắt người xem đoán."
+  density: "Tối đa 5–6 nút chính/slide; vượt ngưỡng -> tách slide hoặc chuyển bảng."
+  citation: "Mọi biểu đồ/sơ đồ có số liệu phải kèm source_citation + speaker_notes; thiếu evidence_dir -> gắn UNVERIFIED."
+  anti_slop: "0 purple gradient, 0 glow, 0 emoji, 0 raw LaTeX, contrast >= 4.5:1."
+  no_fake_proportion: "Không cắt trục, không tự chuẩn hóa x100/Indexed, không phóng đại tỷ lệ thanh/cột."
+
+clarification_triggers:
+  stages: ["preflight", "complexity_gate", "diagram_gate", "anti_fabrication", "render"]
+  trigger_examples:
+    - field: "evidence_metric"
+      when: "Người dùng đòi biểu đồ số nhưng nguồn không có số liệu, hoặc thiếu số liệu cho tầng/hạng mục."
+    - field: "unit"
+      when: "Biểu đồ số thiếu đơn vị đo."
+    - field: "chart_type"
+      when: "Hai loại hình đều phù hợp và điểm gần nhau (chênh < min_margin)."
+    - field: "relationship_order"
+      when: "Muốn vẽ mũi tên/quy trình/vòng lặp nhưng nguồn thiếu thứ tự/quan hệ."
+    - field: "matrix_axes"
+      when: "Có ma trận 2x2 nhưng thiếu nhãn trục hoặc phân vị đối tượng."
+    - field: "flywheel_center"
+      when: "Có flywheel nhưng thiếu nhãn trung tâm."
+    - field: "too_many_categories"
+      when: "> 6 hạng mục mà chưa rõ tách slide hay đổi sang bảng/top+other."
+    - field: "surface_mode"
+      when: "Set up brand/deck mới mà thiếu nền sáng/tối/kết hợp."
+    - field: "mermaid_syntax"
+      when: "Block Mermaid trong input lỗi cú pháp (diagnostic ERROR của mermaid_adapter.py)."
+    - field: "chart_type (Mermaid unsupported)"
+      when: "Loại Mermaid chưa hỗ trợ native slide (sequenceDiagram/gantt/pie/architecture-beta/...) hoặc xychart chỉ có line (NO_EXTRAPOLATION) hoặc nhiều series bar."
+
+output_contract:
+  plan_file: ".anti-slop/diagram_plan.json"
+  clarifications_file: ".anti-slop/clarifications.json"
+  required_keys: ["complexity", "suitable_for_diagram", "recommended_visual", "reason", "diagram_draft", "clarifications"]
+  mermaid_ir_key: "mermaid_ir"
+  planner_script: "skills/slide-slop/scripts/diagram_planner.py"
+  mermaid_adapter_script: "skills/slide-slop/scripts/mermaid_adapter.py"
+  verifier_script: "skills/slide-slop/scripts/check_anti_fabrication.py"

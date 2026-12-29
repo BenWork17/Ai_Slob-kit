@@ -19,7 +19,7 @@ flowchart TD
     M -->|"GUARD (Tạo mới)"| G["Nạp Style Pack + Shared Contracts<br/>-> Plan/Token -> Sinh mới -> Self-Check"]
     M -->|"FIX (Sửa đồ có sẵn)"| F["Backup -> Scan lỗi -> Score Trước<br/>-> @Người làm duyệt -> Sửa có diff"]
 
-    G --> CORE["3. Skill Output được chọn<br/>(01-slide / 02-report / 03-text / 04-code / 05-frontend)"]
+    G --> CORE["3. Skill Output được chọn<br/>(slide-slop / report-slop / text-slop / code-slop / frontend-slop)"]
     F --> CORE
 
     CORE --> VER["4. Re-scan + Fact Grounding + Preserve Invariants<br/>(core/fact_grounder.py + score_engine.py)"]
@@ -148,40 +148,42 @@ Bảng dưới phân rõ **tất cả style dự kiến** và **người phụ t
 
 ## 5. Kiến Trúc Chuẩn Bên Trong MỖI Skill (Bắt Buộc Đồng Nhất)
 
-Mọi thư mục trong `kits/0X-<ten-output>/` **bắt buộc** tuân theo đúng khung 6 phần sau (kiểm tra tự động bằng `kit-factory/validate_kits.py`):
+> **Ghi chú phiên bản:** Cấu trúc runtime chuẩn dùng `skills/<skill-name>/` và `references/` (không dùng `kits/` hay `rules/` như bản nháp). Shared contracts nằm ở `schemas/` và `contracts/` tại repo root. Nguồn sự thật runtime là `AGENTS.md`, `skills/*/SKILL.md`, `contracts/`, `schemas/`; các file trong `docs/` chỉ mang tính tài liệu tham khảo và không cần nạp khi chạy skill.
+
+Mọi thư mục trong `skills/<skill-name>/` **bắt buộc** tuân theo đúng khung phân tách sau (kiểm tra tự động bằng `kit-factory/validate_kits.py`):
 
 ```text
 skills/slide-slop/
-├── SKILL.md                      # Hướng dẫn thực thi: Frontmatter + Input + Mode GUARD/FIX + Gate @Người làm + Output
-├── input_schema.json             # Định nghĩa đầu vào riêng của skill (kế thừa request.schema.json)
-├── rules/
-│   └── base_rules.yaml           # Rule chống AI slop dùng chung cho output này (bất kể style nào)
+├── SKILL.md                      # Hướng dẫn thực thi: Frontmatter + Load Scope + Input + Mode GUARD/FIX + Gate @Người làm + Output
+├── references/
+│   ├── base_rules.yaml           # Rule chống AI slop dùng chung cho output này (bất kể style nào)
+│   └── pptx_font_rules.md        # Luật font & khoảng cách an toàn
 ├── styles/                       # Mỗi phong cách = 1 file độc lập (5 người = 5 file, 0 conflict!)
 │   ├── standard-clean.yaml       # LEAD — Chuẩn mặc định (fallback)
 │   ├── jp-corporate.yaml         # M1 — Nhật (Ringi / SIer / Ho-Ren-So)
 │   ├── academic-defense.yaml     # M2 — Học thuật (Beamer / LaTeX / Backup)
 │   ├── consulting-mbb.yaml       # M3 — Tư vấn (Action Title / MECE / Read-deck)
 │   └── western-keynote.yaml      # M4 — Keynote/Pitch (10-20-30 / Speaker notes)
-├── schemas/
-│   └── slide_spec.schema.json    # Hợp đồng trung gian DUY NHẤT cho cả PPTX & HTML
+├── brands/                       # Mở rộng doanh nghiệp (chỉ nạp khi request/slide_spec có block `brand`)
+│   └── brand_kit.template.yaml   # Mẫu cấu hình brand_kit.yaml (logo, palette, safe margin)
+├── layouts/                      # Renderer PPTX theo từng style
+│   └── western_keynote.py
 ├── scripts/
 │   ├── pptx_adapter.py           # [Đầu ra CHÍNH] Dựng .pptx từ slide_spec.json (python-pptx)
 │   ├── html_adapter.py           # [Đầu ra PHỤ]   Dựng .html preview từ slide_spec.json
 │   └── check_slide_slop.py       # 1 bộ rule + 2 parser (pptx_reader + html_reader)
-├── templates/                    # Mẫu output sạch tương ứng từng style
-└── evals/
-    ├── fixture_slop_input.*      # File mẫu cài sẵn lỗi AI slop
-    ├── expected_findings.json    # Danh sách lỗi bắt buộc phải bắt được
-    └── expected_invariants.json  # Dữ kiện bắt buộc không được mất sau khi FIX
+├── templates/                    # (Tùy chọn) Mẫu output sạch tương ứng từng style
+└── evals/                        # (Tùy chọn) Fixture cục bộ của style; bị loại trừ khi `sync.py` copy ra tool khác
 ```
 
 ### Cấu trúc chuẩn của 1 file `SKILL.md` (áp dụng chung cả 5 skill)
-1. **YAML Frontmatter**: `name`, `description`, `output_type`, `modes: [GUARD, FIX]`, `requires_router: true`.
-2. **Pre-flight Check**: Bắt buộc đọc `.anti-slop/routing_plan.json` (nếu chưa có → gọi `style-router` trước, **cấm bỏ qua Router**).
-3. **Input Contract**: Liệt kê bảng input bắt buộc/tùy chọn + hành vi khi thiếu.
-4. **Workflow `GUARD` (Tạo mới)**: Nạp Style Pack → Lập `plan`/blueprint → Sinh output → Chạy script `check_*_slop.py` + `fact_grounder.py` → Báo `Slop Score`.
-5. **Workflow `FIX` (Sửa đồ có sẵn)**: Snapshot backup → Chạy script quét lỗi → Báo `Slop Score (Trước)` + bảng phát hiện → **Điểm dừng `@Người làm duyệt`** → Sửa đúng mục đã duyệt → Chạy lại script + `Preserve Invariants` → Báo `Slop Score (Sau)` + diff.
-6. **Output Contract**: Danh sách file chính xác phải xuất vào `.anti-slop/` + tiêu chí `PASS/FAIL`.
+1. **YAML Frontmatter**: `name`, `description` (khớp tên thư mục skill).
+2. **Load Scope**: Danh sách rõ file được phép đọc khi chạy; cấm đọc `docs/`, `evals/`, `.anti-slop/research*` và các style/skill khác trừ khi người dùng yêu cầu.
+3. **Pre-flight Check**: Bắt buộc đọc `.anti-slop/routing_plan.json` (nếu chưa có → gọi `style-router` trước, **cấm bỏ qua Router**).
+4. **Input Contract**: Liệt kê bảng input bắt buộc/tùy chọn + hành vi khi thiếu.
+5. **Workflow `GUARD` (Tạo mới)**: Nạp Style Pack → Lập `plan`/blueprint → Sinh output → Chạy script `check_*_slop.py` + `fact_grounder.py` → Báo `Slop Score`.
+6. **Workflow `FIX` (Sửa đồ có sẵn)**: Snapshot backup → Chạy script quét lỗi → Báo `Slop Score (Trước)` + bảng phát hiện → **Điểm dừng `@Người làm duyệt`** → Sửa đúng mục đã duyệt → Chạy lại script + `Preserve Invariants` → Báo `Slop Score (Sau)` + diff.
+7. **Output Contract**: Danh sách file chính xác phải xuất vào `.anti-slop/` + tiêu chí `PASS/FAIL`.
 
 ### 5.1. Hợp đồng trung gian `slide_spec.json` (1 lõi → **PPTX chính** & HTML phụ)
 
@@ -252,7 +254,7 @@ anti-slop-kit/
 │   ├── fact_grounder.py                # Kiểm tra path/link/số/ảnh (PASS/MISMATCH/UNVERIFIED)
 │   ├── fix_guard.py                    # Backup + Preserve Invariants + Diff
 │   └── score_engine.py                 # Chấm Slop Score 0–100
-├── kits/
+├── skills/
 │   ├── anti-slop/SKILL.md           # [LEAD] Kit cha (Orchestrator)
 │   ├── style-router/SKILL.md        # [LEAD] Skill điều hướng trước mọi output
 │   ├── slide-slop/                  # [Cả 5 người] Demo S1 (T2 04/01) · T2 28/12 (bù 01/01)–T2 04/01

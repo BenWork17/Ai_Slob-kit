@@ -1,5 +1,8 @@
 # Runtime artifacts (spec-kit pattern: keep generated outputs out of Git)
 .anti-slop/
+.agents/
+.claude/skills/
+.codex/skills/
 output/
 demo_backup/
 *.bak

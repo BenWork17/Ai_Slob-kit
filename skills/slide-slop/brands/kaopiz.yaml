@@ -1,0 +1,56 @@
+# Kaopiz official brand kit — white / light NDR 2026 theme (default) + optional dark mode.
+# Brand colors from Kaopiz official identity (kaopiz.com / Brandfetch):
+#   Curious Blue #379FD8 (brand mark/accents), Sapphire #303F9F (secondary),
+#   WCAG-AA Accessible Blue #1A6EA6 for text/accents on white (5.5:1 on #FFFFFF).
+# Compact official K emblem: skills/slide-slop/brands/assets/kaopiz/logo_icon.png
+schema_version: "1.0"
+brand_kit_id: kaopiz
+theme_preset: ndr-light-2026
+surface_mode: light
+sample_reference: "NVIDIA July 2026 NDR Layout Grammar adapted for Kaopiz White/Light Corporate Deck (Kaopiz Holdings JSC)"
+company_name: "Kaopiz"
+legal_name: "Kaopiz Holdings JSC"
+tagline: "Keep Innovating — Your Trusted AI & Cloud Innovation Partner"
+locale: en
+
+logo_path_dark_bg: "skills/slide-slop/brands/assets/kaopiz/logo_dark_bg.png"
+logo_path_light_bg: "skills/slide-slop/brands/assets/kaopiz/logo_light_bg.png"
+logo_mono_path: "skills/slide-slop/brands/assets/kaopiz/logo_mono.png"
+logo_icon_path: "skills/slide-slop/brands/assets/kaopiz/logo_icon.png"
+logo_alt_text: "Kaopiz logo"
+
+brand_primary: "#1A6EA6"
+brand_accent: "#1A6EA6"
+neutral_dark: "#0F2744"
+neutral_light: "#FFFFFF"
+
+font_family: "Arial"
+contrast_mode: wcag_aa
+safe_margin_in: 0.55
+logo_clearspace_in: 0.30
+min_logo_height_in: 0.24
+luminance_threshold: 0.179
+
+logo_position_by_layout:
+  cover: top_left
+  content: bottom_right
+  section_divider: center
+  closing_cta: bottom_right
+
+palette:
+  background: "#FFFFFF"
+  text: "#111827"
+  accent: "#1A6EA6"
+  accent_secondary: "#303F9F"
+  blue_accent: "#379FD8"
+  accent_soft: "#EFF6FC"
+  alert: "#C50F1F"
+  muted: "#5B6472"
+  surface: "#F5F8FC"
+  border: "#D8E2EC"
+  bg_dark: "#0F2744"
+  text_on_dark: "#FFFFFF"
+  muted_on_dark: "#CBD5E1"
+  accent_on_dark: "#52B8F5"
+  surface_on_dark: "#172E47"
+  border_on_dark: "#2C4663"

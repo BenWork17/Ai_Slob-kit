@@ -1,0 +1,51 @@
+# Brand kit modeled on Apple Keynote / Bento Grid presentation system:
+# True black #000000 canvas, #1D1D1F bento tiles, #F5F5F7 off-white typography,
+# #2997FF electric blue accent, #86868B muted, generous whitespace, 1 idea/slide DNA.
+schema_version: "1.0"
+brand_kit_id: apple-keynote
+theme_preset: apple-bento-dark
+sample_reference: "Apple Keynote & Bento Grid Presentation System (True Black #000000 / Bento #1D1D1F / Off-White #F5F5F7 / Electric Blue #2997FF)"
+company_name: "Apple"
+legal_name: "Apple Inc."
+tagline: "Precision releases. Minimal friction."
+locale: en
+
+logo_path_dark_bg: "skills/slide-slop/brands/assets/apple-keynote/logo_dark_bg.png"
+logo_path_light_bg: "skills/slide-slop/brands/assets/apple-keynote/logo_light_bg.png"
+logo_mono_path: "skills/slide-slop/brands/assets/apple-keynote/logo_mono.png"
+logo_icon_path: ""
+logo_alt_text: "Apple logo"
+
+brand_primary: "#2997FF"
+brand_accent: "#2997FF"
+neutral_dark: "#000000"
+neutral_light: "#000000"
+
+font_family: "Arial"
+contrast_mode: wcag_aa
+safe_margin_in: 0.55
+logo_clearspace_in: 0.30
+min_logo_height_in: 0.46
+luminance_threshold: 0.179
+
+logo_position_by_layout:
+  cover: top_left
+  content: top_left
+  section_divider: center
+  closing_cta: top_left
+
+palette:
+  background: "#000000"
+  text: "#F5F5F7"
+  accent: "#2997FF"
+  accent_soft: "#1D1D1F"
+  alert: "#FF6B6B"
+  muted: "#86868B"
+  surface: "#1D1D1F"
+  border: "#2C2C2E"
+  bg_dark: "#000000"
+  text_on_dark: "#F5F5F7"
+  muted_on_dark: "#86868B"
+  accent_on_dark: "#2997FF"
+  surface_on_dark: "#1D1D1F"
+  border_on_dark: "#2C2C2E"

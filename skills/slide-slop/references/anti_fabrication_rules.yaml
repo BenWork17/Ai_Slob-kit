@@ -1,0 +1,168 @@
+# Quy tắc Chống Bịa Dữ Kiện (Anti-Fabrication) cho slide-slop
+# Load Scope: nạp trong mọi workflow GUARD/FIX có xuất số liệu, biểu đồ, bảng, sơ đồ, trích dẫn hoặc khi input thiếu nguồn.
+version: "1.2"
+purpose: "Ngăn tuyệt đối việc tự bịa số liệu, nguồn, nhãn trục, quan hệ sơ đồ, tỷ lệ %, nút/mũi tên hoặc kết luận không có căn cứ từ input/evidence_dir."
+
+evidence_states:
+  VERIFIED: "Số liệu/nguồn khớp 100% với evidence_dir (CSV/JSON/MD/YAML) hoặc tài liệu tham chiếu đã nạp."
+  OBSERVED: "Dữ kiện có trực tiếp trong input của người dùng hoặc kết quả đo/render thực tế."
+  INFERRED: "Suy luận logic từ dữ kiện gốc; phải ghi rõ là suy luận (inferred) và không trình bày như số đo chắc chắn."
+  UNVERIFIED: "Thiếu evidence_dir hoặc chưa đối chiếu chéo; được phép hiển thị định tính/số từ input nhưng phải gắn nhãn UNVERIFIED, cấm giả làm VERIFIED."
+  MISSING: "Không có trong input/evidence; bắt buộc dừng hỏi người dùng hoặc để placeholder [cần bổ sung: chỉ số + đơn vị + nguồn]."
+
+evidence_priority:
+  - "1. Số liệu khớp trực tiếp trong evidence_dir (CSV/JSON/MD/YAML) -> VERIFIED."
+  - "2. Số liệu người dùng cung cấp nguyên văn trong input (không có evidence_dir đối chiếu) -> UNVERIFIED + source 'User-provided input'."
+  - "3. Suy luận toán học có công thức + dữ kiện gốc (ví dụ % từ tử số/mẫu số đều có trong nguồn) -> INFERRED, bắt buộc ghi rõ (inferred)."
+  - "4. Không có dữ kiện -> MISSING, cấm tự điền."
+
+hard_rules:
+  - id: NO_INVENTED_NUMBERS
+    level: hard_gate
+    rule: "Cấm tự tạo bất kỳ con số, %, tỷ lệ, tiền, năm, ngày, uptime, quy mô, thứ hạng, số nhân sự, số khách hàng không có trong input/evidence."
+  - id: NO_INVENTED_CHART_DATA
+    level: hard_gate
+    rule: "Cấm tự thêm điểm dữ liệu, nhãn trục, chuỗi thời gian, tỷ trọng % (khi chỉ có số tuyệt đối), hoặc giá trị 'x100/Indexed' không có cơ sở gốc."
+  - id: NO_INVENTED_SOURCES
+    level: hard_gate
+    rule: "Cấm bịa tên báo cáo, URL, số liệu arXiv, tác giả, năm công bố, chứng nhận (ISO/AWS...), tên khách hàng hay trích dẫn phỏng vấn."
+  - id: NO_INVENTED_RELATIONSHIPS
+    level: hard_gate
+    rule: "Cấm tự vẽ mũi tên nhân quả, thứ tự ưu tiên, phân cấp hoặc đường quy trình mà input không nêu rõ — nếu cần suy ra phải hỏi người dùng hoặc gắn nhãn (inferred)."
+  - id: NO_INVENTED_DIAGRAM_STRUCTURE
+    level: hard_gate
+    rule: "Cấm tự bịa thêm nút, bước, tầng phễu, góc phần tư, trục đánh đổi, nút trung tâm flywheel hoặc cạnh liên kết không tồn tại trong nguồn."
+  - id: NO_SILENT_CONFLICT_RESOLUTION
+    level: hard_gate
+    rule: "Nếu 2 nguồn/slide/CSV/input−evidence cho số mâu thuẫn nhau -> DỪNG HỎI người dùng, cấm tự chọn 1 số."
+  - id: NO_INVENTED_UNITS_OR_AXES
+    level: hard_gate
+    rule: "Cấm tự bịa đơn vị đo, đổi trục (vd: 'Indexed Units', 'x100'), cắt trục Y làm sai lệch tương quan hoặc đảo chiều tầng phễu so với nguồn."
+  - id: NO_UNSUPPORTED_PERCENTAGE
+    level: hard_gate
+    rule: "Cấm tự chuyển số tuyệt đối sang % nếu nguồn không cho tổng (mẫu số) rõ ràng; nếu tính được từ tử số/mẫu số có trong nguồn phải gắn (inferred)."
+  - id: NO_EXTRAPOLATION
+    level: hard_gate
+    rule: "Cấm tự nội suy/ngoại suy xu hướng, thêm đường dự báo hoặc nối đường trend giữa các hạng mục rời rạc khi nguồn không cung cấp."
+  - id: NO_PLACEHOLDER_AS_FACT
+    level: script
+    rule: "Placeholder '[cần bổ sung: <chỉ số> + <đơn vị> + <nguồn>]' chỉ dùng ở draft; cấm trình bày như số xác nhận hoặc để sót ở bản final."
+  - id: NO_SILENT_UNVERIFIED_UPGRADE
+    level: hard_gate
+    rule: "Mục đang UNVERIFIED hoặc INFERRED cấm tự nâng lên VERIFIED hoặc trình bày không nhãn nguồn khi chưa có đối chiếu."
+  - id: NO_FALSE_PRECISION
+    level: script
+    rule: "Giữ đúng định dạng số trong nguồn (vd: 68% không tự đổi thành 68.42%); làm tròn phải giữ ký hiệu ~/approx và số gốc."
+
+diagram_grounding_rules:
+  bar_charts:
+    - "Mỗi cột/thanh phải có nhãn + giá trị thực + đơn vị khớp từng dòng nguồn."
+    - "Trục bắt đầu từ 0; cấm 'Indexed Units / x100'; cấm mũi tên/đường nối giữa cột rời rạc."
+  timeline:
+    - "Mỗi năm/mốc phải xuất hiện nguyên văn trong nguồn; không tự thêm mốc kế tiếp."
+  pipeline:
+    - "Chỉ vẽ mũi tên thứ tự khi nguồn có số bước, mũi tên hoặc từ nối tuần tự (bước/step/sau đó/tiếp theo)."
+    - "Không tự gộp/tách bước ngoài danh sách nguồn."
+  funnel:
+    - "Mỗi tầng phải có tên + giá trị từ nguồn; thứ tự thu hẹp giảm dần; không tự tính % nếu thiếu tổng."
+  matrix_2x2:
+    - "Hai trục phải có nhãn rõ trong nguồn; đối tượng chỉ đặt vào góc phần tư mà nguồn/chỉ dẫn xác định."
+  flywheel:
+    - "Chỉ vẽ cung/mũi tên vòng lặp khi nguồn nêu tín hiệu chu trình/feedback; nhãn trung tâm phải có căn cứ."
+  pillars:
+    - "Mỗi trụ cột và tag phải lấy từ nguồn; không tự gán nhãn minh họa."
+  mermaid_flowchart:
+    - "Mọi node id/label, edge source/target/label và subgraph phải có trong Mermaid IR gốc hoặc input; cấm tự thêm node/cạnh khi compile."
+    - "Cạnh chỉ được vẽ mũi tên khi Mermaid source có toán tử cạnh tương ứng (-->, ---, -.->, ==>, ...); không tự nối các nút rời."
+    - "Màu classDef/style/themeVariables của Mermaid bị ghi đè bằng palette brand/NDR; màu tím gradient/slop bị chặn (SLIDE-DIAG-04)."
+  mermaid_xychart:
+    - "Giá trị bar và nhãn x-axis phải khớp chính xác số phần tử và số liệu nguồn; cấm tự nội suy series line (NO_EXTRAPOLATION)."
+  mermaid_quadrant:
+    - "Điểm [x, y] giữ đúng góc phần tư theo tọa độ nguồn (Mermaid: 1=trên-phải, 2=trên-trái, 3=dưới-trái, 4=dưới-phải; slide xếp row-major: trên-trái, trên-phải, dưới-trái, dưới-phải)."
+
+check_rules_mapping:
+  - code: SLIDE-FACT-01
+    layer: hard_gate
+    severity: CRITICAL
+    check: "Số liệu trên slide/bảng/biểu đồ lệch so với evidence_dir/CSV/source ledger."
+    effect: "Hard Gate <= 59 BLOCKED"
+  - code: SLIDE-FACT-10
+    layer: hard_gate
+    severity: CRITICAL
+    check: "Số liệu hoặc nguồn trích dẫn không tồn tại trong input/evidence (dấu hiệu bịa)."
+    effect: "Hard Gate <= 59 BLOCKED"
+  - code: SLIDE-FACT-11
+    layer: script
+    severity: WARNING
+    check: "Không truyền evidence_dir hoặc thiếu nguồn kiểm chứng -> gắn UNVERIFIED, không trình bày như VERIFIED."
+  - code: SLIDE-FACT-12
+    layer: script
+    severity: WARNING
+    check: "Mâu thuẫn giữa chart.values/display_values và metrics/KPI/bảng trong cùng deck."
+  - code: SLIDE-FACT-13
+    layer: script
+    severity: WARNING
+    check: "Biểu đồ/sơ đồ có số liệu nhưng thiếu đơn vị đo hoặc thiếu source_citation."
+  - code: SLIDE-FACT-14
+    layer: hard_gate
+    severity: CRITICAL
+    check: "Suy diễn (inferred) hoặc UNVERIFIED bị trình bày như dữ kiện VERIFIED mà không có xác nhận người dùng."
+  - code: SLIDE-FACT-15
+    layer: hard_gate
+    severity: CRITICAL
+    check: "Sơ đồ có nút/nhãn/năm/bước/trục/mũi tên quan hệ không xuất hiện trong nguồn (invented diagram structure/relationship)."
+    effect: "Hard Gate <= 59 BLOCKED"
+  - code: SLIDE-FACT-16
+    layer: hard_gate
+    severity: CRITICAL
+    check: "Tự bịa % không có tổng, dùng trục 'Indexed Units/x100', hoặc đảo chiều/cắt trục gây sai lệch."
+    effect: "Hard Gate <= 59 BLOCKED"
+  - code: SLIDE-FACT-17
+    layer: script
+    severity: WARNING
+    check: "Sơ đồ nhồi > 6 nút/hạng mục chính trên 1 slide mà không tách slide."
+  - code: SLIDE-FACT-18
+    layer: script
+    severity: WARNING
+    check: "Còn placeholder '[cần bổ sung: ...]' chưa được xử lý (nâng lên hard_gate khi chạy final)."
+  - code: SLIDE-DIAG-01
+    layer: hard_gate
+    severity: CRITICAL
+    check: "diagram_plan/clarifications còn câu hỏi blocking=true nhưng slide đã chứa biểu đồ/sơ đồ (vi phạm clarification_protocol.md)."
+    effect: "Hard Gate <= 59 BLOCKED"
+  - code: SLIDE-DIAG-02
+    layer: script
+    severity: WARNING
+    check: "diagram_plan kết luận suitable_for_diagram=false nhưng slide vẫn dùng layout biểu đồ/sơ đồ."
+  - code: SLIDE-DIAG-03
+    layer: hard_gate
+    severity: CRITICAL
+    check: "mermaid_source trên slide lỗi cú pháp Mermaid IR (diagnostic ERROR từ mermaid_adapter.py)."
+    effect: "Hard Gate <= 59 BLOCKED"
+  - code: SLIDE-DIAG-04
+    layer: script
+    severity: WARNING
+    check: "Mermaid classDef/style/themeVariables dùng màu slop bị cấm đã được ghi đè an toàn bằng palette brand/NDR (ghi nhận cảnh báo, không render màu gốc)."
+
+missing_data_protocol:
+  no_evidence_dir: "Cho phép hiển thị số liệu lấy nguyên văn từ input nhưng bắt buộc gắn nhãn UNVERIFIED + nguồn 'User-provided input'; cấm bơm số ngoài input."
+  missing_metric: "Ghi placeholder '[cần bổ sung: <chỉ số> + <đơn vị> + <nguồn>]' và hỏi người dùng."
+  partial_source: "Chỉ dùng phần có nguồn; phần không kiểm chứng tách rõ và gắn UNVERIFIED + cảnh báo."
+  user_supplied_raw_numbers: "Được dùng nguyên văn số do người dùng cung cấp; nếu không có tài liệu ngoài ghi nguồn 'User-provided input' và trạng thái UNVERIFIED (hoặc OBSERVED khi thống nhất trong nội bộ input)."
+  conflict: "Dừng hỏi người dùng, ghi rõ giá trị input vs evidence; tuyệt đối không tự chọn."
+
+self_check_before_render:
+  - "Mọi con số trên slide xuất hiện chính xác trong input/evidence?"
+  - "Mọi biểu đồ có nhãn, giá trị, đơn vị và source_citation khớp bảng KPI?"
+  - "Có nút/mũi tên/nhãn/trục/góc ma trận nào thêm thông tin không có trong nguồn?"
+  - "Có tự chuyển số sang % hoặc dùng trục Indexed/x100 không?"
+  - "Có số mâu thuẫn hoặc thiếu đơn vị chưa hỏi người dùng không?"
+  - "Mục UNVERIFIED/INFERRED đã được dán nhãn rõ, không giả làm VERIFIED?"
+
+verification_outputs:
+  anti_fab_report: ".anti-slop/anti_fab_report.json"
+  slop_findings: ".anti-slop/slop_findings.json"
+  scripts:
+    - "skills/slide-slop/scripts/mermaid_adapter.py"
+    - "skills/slide-slop/scripts/diagram_planner.py"
+    - "skills/slide-slop/scripts/check_anti_fabrication.py"

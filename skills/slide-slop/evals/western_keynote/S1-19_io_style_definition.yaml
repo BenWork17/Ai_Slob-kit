@@ -1,0 +1,228 @@
+# [S1-19] Machine-readable I/O, Slop & Feature Definition for western-keynote (Owner: M4 / Bảo)
+ticket: S1-19
+submitted_on: "2026-12-28"
+style_id: western-keynote
+owner: M4
+owner_name: "Bảo"
+branch: feat/s1-keynote-m4
+related_tickets: [S1-15, S1-16, S1-17, S1-18, S1-19]
+sprint_guide_ref: "skills/slide-slop/references/m4_western_keynote_sprint.md"
+surface_mode_ask: true
+surface_mode_options: [light, dark, mixed, auto]
+default_enterprise_theme: ndr-light-2026
+compact_logo_rule: "Use logo_icon.png (clean compact mark) on cover/profile; full wordmark logo top-left cover and bottom-right content"
+ndr_2026_layouts:
+  - ndr_cover
+  - ndr_profile
+  - ndr_platform
+  - ndr_stack
+  - ndr_flywheel
+  - ndr_chart
+  - ndr_highlights
+  - ndr_closing
+display_name: "Western Keynote / Pitch (Apple / Zen / 10-20-30)"
+languages: ["vi", "en", "multi"]
+audience: "Pitch gọi vốn, ra mắt sản phẩm, thuyết trình sân khấu (TED / Apple Keynote), báo cáo nhanh cấp lãnh đạo trên màn chiếu lớn 5-10 phút."
+
+router:
+  triggers:
+    - keynote
+    - pitch
+    - apple
+    - ted
+    - "sân khấu"
+    - "ra mắt sản phẩm"
+    - "gọi vốn"
+    - zen
+    - "10/20/30"
+    - "tối giản"
+    - minimal
+    - "ít chữ"
+  anti_triggers:
+    - "bảng dày"
+    - ringi
+    - read-deck
+  confidence_on_explicit: 1.0
+
+spec_contract:
+  aspect_ratio: "16:9"
+  dimensions_in: [13.333, 7.5]
+  min_font_pt: 30
+  max_words_per_slide: 25
+  font_family: "Arial"
+  require_citation_on_metrics: true
+  require_speaker_notes: true
+  high_contrast: true
+  palette:
+    background: "#0B0D10"
+    text: "#FFFFFF"
+    accent: "#38BDF8"
+    muted: "#9CA3AF"
+  forbidden: [gradient, glow, emoji, paragraphs]
+  layout_defaults:
+    logo_position: hidden
+    logo_height_in: 0.36
+    margins: { x_in: 0.90, top_in: 0.55, footer_in: 0.30 }
+    title_pt: 44
+    body_pt: 30
+    show_header_section: false
+    show_footer: false
+    show_page_number: false
+  keynote_layouts:
+    - cover
+    - statement
+    - hero_metric
+    - pillars
+    - metric_compare
+    - cta
+
+enterprise_extension:
+  enabled_via: "brand.brand_kit_path | brand.logo_variants | brand.corporate_theme | layout corp_* | layout ndr_*"
+  supported_themes: [ndr-light-2026, ndr-dark-2026, nvidia-gtc-dark, apple-bento-dark, microsoft-fluent-light, enterprise-minimal-light]
+  brand_kit_files:
+    - "skills/slide-slop/brands/kaopiz.yaml"
+    - "skills/slide-slop/brands/airbnb-pitch-sample.yaml"
+    - "skills/slide-slop/brands/nvidia-gtc.yaml"
+    - "skills/slide-slop/brands/apple-keynote.yaml"
+    - "skills/slide-slop/brands/microsoft-fluent.yaml"
+  sample_blueprint: "NVIDIA Official July 2026 NDR (primary 2026 reference) + Airbnb 2009 Pitch Deck (legacy light preset)"
+  corporate_layouts:
+    - corp_cover
+    - corp_executive_summary
+    - corp_bento
+    - corp_problem_solution
+    - corp_market_funnel
+    - corp_architecture
+    - corp_kpi_dashboard
+    - corp_matrix
+    - corp_closing_cta
+  logo_rules:
+    luminance_crossover: 0.179
+    safe_margin_in: 0.55
+    clearspace_in: 0.30
+    aspect_lock: true
+    alt_text_required: true
+    compact_icon_required: true
+  layout_quality_rules:
+    - "ndr_stack: semantic vector icons per pillar (ai, cloud, product, security, talent), capability tags, borderless aligned flow rail (no empty heavy caption box)"
+    - "ndr_flywheel: native MSO_SHAPE.ARC smooth circular arrows normalized to [0,360), no polygon chords"
+    - "ndr_chart: horizontal bars with vertical gridlines, explicit category + exact numeric value + unit matching source ledger; no indexed x100 scale and no connecting trend arrows"
+    - "light surface: auto-darken accent to WCAG AA >= 4.5 on white; white default ndr-light-2026 for Kaopiz"
+  wcag_min_contrast: 4.5
+
+io_sample:
+  input_file: "skills/slide-slop/evals/western_keynote/sample_input.md"
+  output_spec_file: "skills/slide-slop/evals/western_keynote/sample_output_spec.json"
+  verified_outputs:
+    keynote_pptx: ".anti-slop/m4_customization/out/keynote_10_20_30.pptx"
+    keynote_html: ".anti-slop/m4_customization/out/keynote_10_20_30.html"
+    keynote_notes: ".anti-slop/m4_customization/out/speaker_notes_keynote.md"
+    enterprise_airbnb_pptx: ".anti-slop/m4_customization/out/enterprise_airbnb_sample.pptx"
+    enterprise_airbnb_html: ".anti-slop/m4_customization/out/enterprise_airbnb_sample.html"
+    kaopiz_white_pptx: ".anti-slop/kaopiz_ndr/out/kaopiz_ndr_2026.pptx"
+    kaopiz_white_html: ".anti-slop/kaopiz_ndr/out/kaopiz_ndr_2026.html"
+    kaopiz_white_contact_sheet: ".anti-slop/kaopiz_ndr/out/preview_png/contact_sheet_kaopiz_ndr.png"
+    kaopiz_similarity_report: ".anti-slop/kaopiz_ndr/out/similarity_report.json"
+
+slop_rules_mandatory:
+  - code: SLIDE-FACT-01
+    layer: hard_gate
+    severity: CRITICAL
+    title: "Metric mismatch vs evidence CSV/ledger"
+    effect: "final_score <= 59 BLOCKED"
+  - code: SLIDE-MATH-02
+    layer: hard_gate
+    severity: CRITICAL
+    title: "Unrendered raw LaTeX syntax"
+    effect: "final_score <= 59 BLOCKED"
+  - code: SLIDE-VIS-03
+    layer: script
+    severity: WARNING
+    title: "Forbidden gradient (<a:gradFill>/CSS) or glow"
+    effect: "category_cap visual penalty (CRITICAL -> 59 BLOCKED)"
+  - code: SLIDE-FONT-04
+    layer: script
+    severity: WARNING
+    title: "Font size below style min_font_pt (30pt)"
+    effect: "category_cap typography penalty"
+  - code: SLIDE-WORD-05
+    layer: script
+    severity: WARNING
+    title: "Slide exceeds max_words_per_slide (25 words)"
+    effect: "category_cap density penalty"
+  - code: SLIDE-COPY-06
+    layer: script
+    severity: WARNING
+    title: "Banned AI phrases (global_anti_slop.yaml) or emoji spam"
+    effect: "category_cap copy penalty"
+  - code: SLIDE-CITE-07
+    layer: script
+    severity: WARNING
+    title: "Missing source citation on metric/chart slide"
+    effect: "category_cap citation penalty"
+  - code: SLIDE-OVER-08
+    layer: script
+    severity: WARNING
+    title: "Shape/textbox overflows slide boundary or max_chars"
+    effect: "category_cap layout penalty"
+
+brand_rules_extension:
+  implemented_verified:
+    - SLIDE-BRAND-01
+    - SLIDE-BRAND-03
+    - SLIDE-BRAND-04
+    - SLIDE-BRAND-06
+    - SLIDE-BRAND-07
+  planned_contract:
+    - SLIDE-BRAND-02
+    - SLIDE-BRAND-05
+    - SLIDE-BRAND-08
+
+unique_features:
+  - id: F1
+    name: "10/20/30 Enforcer at OOXML/run level"
+    detail: "Hard min_font_pt=30 and max_words_per_slide=25 in YAML + western_keynote.py"
+  - id: F2
+    name: "6 stage-focused keynote layouts"
+    detail: "cover, statement, hero_metric (118pt), pillars, metric_compare, cta on #0B0D10 dark canvas"
+  - id: F3
+    name: "Speaker Notes-First workflow"
+    detail: "100% notes_slide in PPTX + standalone EN/VI speaker_notes.md"
+  - id: F4
+    name: "Offline 16:9 self-contained HTML preview (S1-15/17)"
+    detail: "Single offline HTML for all 5 styles, 0 CDN, 0 CSS gradients, N-key notes toggle, print CSS"
+  - id: F5
+    name: "Enterprise Corporate & NDR-2026 Brand Extension"
+    detail: "9 corp_* layouts + 8 ndr_* layouts (NVIDIA July 2026 NDR grammar), white ndr-light-2026 default, surface_mode ask, luminance-aware logo engine, compact logo mark, base64 HTML logo"
+  - id: F6
+    name: "Layout quality rules (semantic icons, smooth ARC flywheel, verifiable chart)"
+    detail: "ndr_stack semantic vector icons + borderless flow rail; ndr_flywheel native smooth ARC arrows; ndr_chart horizontal bars with exact labels/units, no fake indexed x100 or arrow links"
+  - id: F7
+    name: "Zero-dependency geometry & mutation gate"
+    detail: "EMU bounds + slidegauge health + 5/5 Hard Gate mutations -> 59 BLOCKED, 1 script warning -> 88 ACCEPTABLE + target_sha256 binding"
+
+verified_metrics:
+  keynote_slop_score: "100 READY"
+  keynote_slides: 6
+  keynote_max_words: 24
+  keynote_min_font_pt: 30.0
+  keynote_notes_present: "6/6"
+  keynote_findings: 0
+  enterprise_airbnb_slop_score: "100 READY"
+  enterprise_airbnb_slides: 8
+  enterprise_airbnb_logos: "8/8"
+  enterprise_airbnb_min_contrast: 4.62
+  kaopiz_white_slop_score: "100 READY"
+  kaopiz_white_slides: 8
+  kaopiz_white_logos: "8/8"
+  kaopiz_white_notes: "8/8"
+  kaopiz_white_min_contrast_aa: 4.83
+  kaopiz_white_overflow: 0
+  kaopiz_white_gradient: 0
+  kaopiz_vs_nvidia_2026_design_similarity_pct: 97.6
+  kaopiz_vs_nvidia_2026_tonal_similarity_pct: 96.9
+  all_5_styles_html_offline: true
+  hard_gate_mutations_blocked: "5/5"
+  script_warning_mutation_accept: "88 ACCEPTABLE"
+  router_cases_passed: "16/16"
+  repo_validators_pass: true
