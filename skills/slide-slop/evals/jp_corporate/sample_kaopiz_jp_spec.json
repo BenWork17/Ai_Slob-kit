@@ -1,0 +1,231 @@
+{
+  "style_id": "jp-corporate",
+  "aspect_ratio": "16:9",
+  "language": "ja",
+  "output_path": ".anti-slop/jp_corporate_eval/kaopiz_company_intro_jp.pptx",
+  "meta": {
+    "title": "会社紹介資料",
+    "subtitle": "日越ハイブリッド開発とAI実装力で日本企業のDXを加速する",
+    "presenter": "エンタープライズ営業・DX推進部",
+    "organization": "株式会社カオピーズ",
+    "date_stamp": "2026-12-29",
+    "confidential_label": "社外秘"
+  },
+  "brand": {
+    "logo_path": "skills/slide-slop/brands/assets/kaopiz/logo_light_bg.png",
+    "logo_position": "bottom_left",
+    "logo_height_in": 0.28,
+    "show_page_number": true,
+    "palette_override": {
+      "accent": "#0F6CA8",
+      "accent_graphic": "#30A0D8",
+      "dark_primary": "#0F2744"
+    }
+  },
+  "slides": [
+    {
+      "index": 1,
+      "section": "お客様・パートナー企業各位",
+      "layout": "cover",
+      "cover_style": "split",
+      "cover_tagline": "KAOPIZ GROUP\nCOMPANY PROFILE\nJAPAN & VIETNAM",
+      "title": "会社紹介資料",
+      "subtitle": "日越ハイブリッド開発とAI実装力で\n日本企業のDXを加速する"
+    },
+    {
+      "index": 2,
+      "layout": "toc",
+      "title": "目次",
+      "bullets": [
+        "会社概要・グループ拠点体制 ｜ 日本法人およびベトナム・シンガポール拠点",
+        "沿革と成長の歩み ｜ 2014年創業から800名体制までの軌跡",
+        "数字で見るカオピーズ ｜ プロジェクト実績・取引企業・日本語対応人材",
+        "主力事業・サービス領域 ｜ 受託開発・DX/AWSクラウド・AI研究応用",
+        "組織規模と品質・セキュリティ認証 ｜ 拠点別人員構成と国際認証・受賞歴",
+        "日越ハイブリッド開発プロセス ｜ 要件定義から運用保守までの一貫支援"
+      ]
+    },
+    {
+      "index": 3,
+      "section": "01",
+      "layout": "section_divider",
+      "title": "会社概要・グループ拠点体制",
+      "subtitle": "東京本社とハノイ・ダナン・シンガポールの4拠点で日本企業のDXを伴走支援"
+    },
+    {
+      "index": 4,
+      "layout": "profile_table",
+      "title": "東京本社とベトナム開発拠点が連携する日越ハイブリッド体制",
+      "table": {
+        "headers": ["項目", "内容"],
+        "rows": [
+          ["社名", "株式会社カオピーズ（Kaopiz Co., Ltd.）"],
+          ["設立", "2016年8月8日（グループ創業：2014年9月29日）"],
+          ["資本金", "5,000万円"],
+          ["代表者", "代表取締役 チン・コン・フアン（Trinh Cong Huan）"],
+          ["東京本社", "〒171-0022 東京都豊島区南池袋3-8-8 THE CORNER池袋 3F"],
+          ["事業内容", "オフショア開発・DXコンサルティング・AI研究応用・労働者派遣（派 13-317814）"]
+        ]
+      },
+      "side_heading": "グループ拠点・人員（2026年6月現在）",
+      "side_blocks": [
+        {"name": "Kaopiz Software", "metric": "603名", "detail": "ベトナム本社（ハノイ）・ダナン支社\n業務・Web・アプリ受託開発の中核拠点"},
+        {"name": "株式会社カオピーズ", "metric": "79名", "detail": "東京本社（南池袋）\n顧客窓口・PM・要件定義・DX推進"},
+        {"name": "Kaopiz Global", "metric": "54名", "detail": "ハノイ・シンガポール\n欧米・APAC向けグローバル開発"},
+        {"name": "Kaopiz Solutions", "metric": "52名", "detail": "ハノイ専門子会社（2019年設立）\nAI・ディープラーニング研究応用"}
+      ],
+      "source_citation": "出典：株式会社カオピーズ公式会社概要（2026年6月現在・グループ合計788名）。"
+    },
+    {
+      "index": 5,
+      "layout": "milestone_timeline",
+      "title": "創業12年、日本市場向け開発からAI・グローバル展開へ拡大",
+      "callout": "日本法人設立・AI専門子会社化・グローバル拠点展開を経て、\n800名規模の総合DX・AI開発グループへと成長",
+      "milestones": [
+        {"date": "2014.09", "title": "ベトナム本社創業", "detail": "ハノイにてKaopiz Softwareを設立し日本向け受託開発を開始", "filled": false},
+        {"date": "2016.08", "title": "日本法人を東京設立", "detail": "株式会社カオピーズを設立し顧客近接のPM・要件定義体制を確立", "filled": false},
+        {"date": "2019.03", "title": "AI専門子会社を設立", "detail": "Kaopiz Solutionsを立ち上げ画像認識・LLM・DX領域へ事業拡張", "filled": false},
+        {"date": "2025.08", "title": "Global法人・800名体制", "detail": "シンガポール含む海外展開を加速し累計1,000件超の開発実績を達成", "filled": true}
+      ],
+      "source_citation": "出典：株式会社カオピーズ公式沿革情報（2026年時点）。"
+    },
+    {
+      "index": 6,
+      "layout": "kpi_highlights",
+      "kpi_style": "circles",
+      "title": "数字で見るカオピーズの信頼と開発スケール",
+      "lead_message": "スタートアップから大手エンタープライズまで、12年以上の日本市場実績と日本語対応人材が品質を支える。",
+      "kpis": [
+        {"label": "累計開発実績", "value": "1,000+ 件", "note": "Web・業務・AI・アプリ"},
+        {"label": "グループ人材", "value": "800+ 名", "note": "東京・ハノイ・ダナン他"},
+        {"label": "日本取引企業", "value": "120+ 社", "note": "大手からスタートアップ迄"},
+        {"label": "日本語対応人材", "value": "400+ 名", "note": "BrSE・日本語PM多数"}
+      ],
+      "bullets": [
+        "日本側PMとベトナム側BrSEが仕様認識を二重確認し、オフショア特有のコミュニケーションロスを抑制",
+        "単発受託にとどまらず、ラボ型開発による中長期のプロダクト成長支援に対応"
+      ],
+      "source_citation": "出典：株式会社カオピーズ公式サイト公表実績（2026年時点）。"
+    },
+    {
+      "index": 7,
+      "layout": "pillars_diagram",
+      "title": "受託開発・クラウドDX・AI実装の3領域で一貫支援",
+      "lead_message": "要件定義からクラウド基盤構築、AI組み込み、運用保守までワンストップで提供する。",
+      "columns": [
+        {
+          "title": "01 オフショア・受託開発",
+          "bullets": [
+            "業務システム・Webサービス・モバイルアプリの新規開発および刷新",
+            "ラボ型専任チームによる継続的な機能改善とスピード開発",
+            "フロント・バックエンド・QAを網羅したフルサイクル体制"
+          ],
+          "foot": "対象：基幹刷新・SaaS開発"
+        },
+        {
+          "title": "02 DXコンサル・AWS移行",
+          "highlight": true,
+          "bullets": [
+            "AWSアドバンストコンサルティングパートナーとしての設計・移行支援",
+            "AWS Well-Architected準拠のセキュリティ・コスト最適化",
+            "レガシー資産のクラウドネイティブ化とCI/CD基盤整備"
+          ],
+          "foot": "認定：AWS上級パートナー"
+        },
+        {
+          "title": "03 AI・先端技術の研究応用",
+          "bullets": [
+            "AI専門子会社（Kaopiz Solutions）によるPoCから本番実装まで一貫対応",
+            "生成AI・RAG社内検索・OCR・画像解析の実務組み込み",
+            "セキュリティ要件に配慮した専用環境でのAIモデル運用"
+          ],
+          "foot": "拠点：AI専門子会社 52名"
+        }
+      ],
+      "callout": "AWS認定クラウド力とAI専門子会社の実装力を掛け合わせ、PoC止まりにしない本番稼働を実現",
+      "source_citation": "出典：株式会社カオピーズ事業案内（2026年時点）。"
+    },
+    {
+      "index": 8,
+      "layout": "table_chart",
+      "chart_left": true,
+      "title": "国際規格とAWS上級認定に裏付けられた開発品質・セキュリティ",
+      "lead_message": "ベトナム中核拠点603名を含む4法人体制で、情報セキュリティ・品質保証の国際基準を標準適用する。",
+      "chart": {
+        "type": "column",
+        "title": "グループ法人別 人員構成（2026年6月）",
+        "unit": "名",
+        "labels": ["Kaopiz\nSoftware", "日本法人\n（東京）", "Kaopiz\nGlobal", "Kaopiz\nSolutions"],
+        "values": [603, 79, 54, 52],
+        "highlight_index": 0
+      },
+      "table_heading": "主な国際認証・パートナー認定・受賞歴",
+      "table": {
+        "headers": ["区分", "認証・認定・受賞内容"],
+        "rows": [
+          ["クラウド認定", "AWS アドバンストコンサルティングパートナー（複数年連続）\nAWS Well-Architected パートナープログラム認定"],
+          ["セキュリティ", "ISO/IEC 27001（ISMS）取得\nプライバシーマーク（Pマーク）取得"],
+          ["品質保証", "ISO 9001 取得・ISTQB プラチナパートナー認定"],
+          ["業界受賞", "Sao Khue（サオクエ）賞 連続受賞\nベトナムTop 10 IT企業・Make in Vietnam Top 10選出"]
+        ]
+      },
+      "source_citation": "出典：株式会社カオピーズ公式サイト公表データ（2026年6月現在・法人別人員合計788名）。"
+    },
+    {
+      "index": 9,
+      "layout": "chevron_flow",
+      "title": "東京PMとベトナム開発拠点が噛み合う4段階ハイブリッド開発",
+      "lead_message": "上流工程の認識齟齬を東京側で防ぎ、ISTQB認定QAと自動テストでリリース品質を担保する。",
+      "steps": [
+        {
+          "title": "① 要件定義・設計",
+          "bullets": [
+            "東京PM・BrSEが日本語で要件整理",
+            "画面・API・AWS構成を早期合意",
+            "開発範囲・受入基準を事前確定"
+          ],
+          "out": "要件定義書・基本設計書"
+        },
+        {
+          "title": "② アジャイル実装",
+          "bullets": [
+            "ハノイ・ダナン専任チームが実装",
+            "週次デモで進捗と動作を現物確認",
+            "CI連携とコードレビューを標準化"
+          ],
+          "out": "動作ビルド・レビュー済PR"
+        },
+        {
+          "title": "③ QA・自動テスト",
+          "bullets": [
+            "ISTQB認定QAによる体系的検証",
+            "自動回帰・負荷・脆弱性テスト",
+            "不具合傾向を数値で可視化報告"
+          ],
+          "out": "テスト完了報告書・品質指標"
+        },
+        {
+          "title": "④ 運用保守・改善",
+          "bullets": [
+            "24時間監視と障害一次対応の確立",
+            "SLA維持と定期セキュリティ更新",
+            "利用ログに基づく継続機能改善"
+          ],
+          "out": "月次運用レポート・改善提案"
+        }
+      ],
+      "callout": "各工程の成果物と週次現物確認を標準化し、オフショア初導入の企業でも安心して推進可能",
+      "source_citation": "※ 開発プロセスは契約形態（請負型・ラボ型）および対象システム要件に応じて柔軟に調整。"
+    },
+    {
+      "index": 10,
+      "layout": "closing",
+      "title": "株式会社カオピーズ（Kaopiz Co., Ltd.）",
+      "subtitle": "DX推進・オフショア開発・AI導入のご相談はお気軽にお問い合わせください",
+      "bullets": [
+        "東京本社：〒171-0022 東京都豊島区南池袋3-8-8 THE CORNER池袋 3F",
+        "Web：https://kaopiz.com/ja/"
+      ]
+    }
+  ]
+}

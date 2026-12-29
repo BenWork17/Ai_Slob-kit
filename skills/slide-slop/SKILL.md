@@ -15,6 +15,7 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 - **Đọc khi xuất số liệu, biểu đồ, bảng, trích dẫn hoặc chạy `check_anti_fabrication.py`:** `skills/slide-slop/references/anti_fabrication_rules.yaml`.
 - **Đọc khi phát hiện điểm chưa rõ / có câu hỏi trong `clarifications.json`:** `skills/slide-slop/references/clarification_protocol.md`.
 - **Chỉ đọc khi có yêu cầu brand/logo:** `skills/slide-slop/brands/<company>.yaml` hoặc `brand_kit_path` trong request/`slide_spec.json` (kèm `brand` block).
+- **Chỉ đọc khi `style_id == jp-corporate`:** `skills/slide-slop/references/jp_corporate_rules.md` và đúng 1 file profile tương ứng loại slide trong `skills/slide-slop/references/jp_profiles/` (`proposal_ringi.md`, `progress_report.md`, `data_report.md`, `company_intro.md`, `incident_report.md`, `self_intro.md`).
 - **Khi làm task Sprint 1 của M4 (Bảo):** đọc `skills/slide-slop/references/m4_western_keynote_sprint.md` để kiểm tra phạm vi S1-15 → S1-19, layout `ndr_*`/`corp_*` và cổng hỏi `surface_mode` sáng/tối.
 - **Không đọc** `docs/`, `evals/`, `.anti-slop/research*`, hoặc các `skills/slide-slop/styles/*.yaml` khác trừ khi người dùng yêu cầu đổi style / chạy eval.
 

@@ -1,28 +1,118 @@
 style_id: jp-corporate
 owner: M1
-display_name: "Japanese Corporate (Ringi / SIer / Ho-Ren-So)"
+display_name: "Japanese Corporate (会社説明・進捗報告・分析報告・提案書・稟議・障害報告・自己紹介)"
 title_kind: topic_title
-font_family: "Yu Gothic"
+output_language: ja
+rules_ref: "references/jp_corporate_rules.md"
+profiles_dir: "references/jp_profiles"
+
+# Font & CJK XML safety (avoid wispy Windows "Yu Gothic Light"; pair Arial Latin + BIZ UDPGothic/Meiryo EA)
+font_family: "BIZ UDPGothic"
+latin_font: "Arial"
+font_fallback:
+  - "BIZ UDPGothic"
+  - "BIZ UDGothic"
+  - "Meiryo"
+  - "Noto Sans JP"
+  - "Yu Gothic"
+language_tag: "ja-JP"
 min_font_pt: 11
 max_words_per_slide: 120
+max_chars_jp_body: 300
+
+# Mandatory structural flags
 require_citation: true
 require_appendix: true
 require_risk_section: true
 require_date_stamp: true
 require_speaker_notes: false
+
+# 70-25-5 Human-Grade Corporate Palette (fallback Enji #9B1C1C; dynamically overridden by spec.brand.palette_override)
 palette:
   background: "#FFFFFF"
-  text: "#1F2933"
-  accent: "#1E3A5F"
-  muted: "#64748B"
-tone: "taigen-dome / polite keigo"
-forbidden: ["gradient", "glow", "emoji", "cartoon_icons"]
+  surface: "#F5F6F7"
+  divider_bg: "#F3F5F7"
+  text: "#25282A"
+  text_sub: "#4A5056"
+  accent: "#9B1C1C"
+  accent_graphic: "#9B1C1C"
+  dark_primary: "#1B2A4A"
+  muted: "#5B6068"
+  border: "#D4D8DA"
+  border_strong: "#25282A"
+
+# Okabe-Ito Color Universal Design (CUD) semantic colors (always paired with symbols ◎/○/△/×)
+cud_palette:
+  ok: "#0072B2"
+  good_alt: "#009E73"
+  warn: "#E69F00"
+  critical: "#D55E00"
+  sky: "#56B4E9"
+  purple: "#CC79A7"
+  black: "#000000"
+
+# Tone & anti-slop guardrails (including anti-AI-look layout bans)
+tone: "taigen-dome / business keigo (100% pure Japanese output)"
+forbidden:
+  - "gradient"
+  - "glow"
+  - "emoji"
+  - "cartoon_icons"
+  - "border_left_strip"
+  - "border_top_strip"
+  - "top_edge_color_bar"
+  - "two_tone_title_underline"
+  - "gray_box_bullet_soup"
+  - "nested_frames"
+  - "fake_table"
+  - "chart_outer_box"
+  - "flattened_image_slide"
+
+ai_smell_ja:
+  - "急速に変化する現代"
+  - "画期的"
+  - "革新的"
+  - "シームレス"
+  - "ソリューション"
+  - "シナジー"
+  - "フェーズ"
+  - "エグゼクティブサマリー"
+  - "と言っても過言ではない"
+  - "移行提案します"
+  - "御社"
+  - "越語"
+
+deck_types:
+  core:
+    - "proposal_ringi"
+    - "progress_report"
+    - "data_report"
+    - "company_intro"
+    - "incident_report"
+    - "self_intro"
+  extended:
+    - "kick_off"
+    - "monthly_ops"
+    - "business_plan"
+    - "meeting_minutes"
+
+# 3-tier layout defaults (spec.brand.* > layout_defaults > pptx_adapter fallback)
 layout_defaults:
-  logo_position: "top_right"
-  logo_height_in: 0.38
-  margins: { x_in: 0.48, top_in: 0.30, footer_in: 0.42 }
-  title_pt: 20
-  body_pt: 12
-  show_header_section: true
+  logo_position: "bottom_left"
+  logo_height_in: 0.30
+  margins:
+    x_in: 0.60
+    top_in: 0.36
+    footer_in: 0.42
+  title_pt: 24
+  lead_pt: 14
+  body_pt: 14
+  table_header_pt: 13
+  table_body_pt: 12
+  footnote_pt: 11
+  footer_pt: 11
+  show_header_section: false
   show_footer: true
   show_page_number: true
+  hide_page_number_on_cover: true
+  hide_citation_on_cover: true
