@@ -16,13 +16,26 @@ def _cells(label: str) -> int:
     return sum(2 if east_asian_width(c) in "WF" else 1 for c in label)
 
 
-def render_chart(chart: dict[str, Any], kind: str) -> str:
+def _format_value(value: int | float) -> str:
+    shown = str(value)
+    if isinstance(value, float) and len(shown) > 11:
+        for precision in range(6, 0, -1):
+            shown = format(value, f".{precision}g")
+            if len(shown) <= 11:
+                break
+    return shown
+
+
+def render_chart(chart: Any, kind: str) -> str:
     """Render a single series, or report why a chart cannot be shown truthfully."""
     def warn(message: str) -> str:
         return f'<p class="chart-warning">Không vẽ biểu đồ: {message}</p>'
 
+    if chart is None or (isinstance(chart, dict) and not chart):
+        return ""
     if not isinstance(chart, dict):
         return warn("dữ liệu biểu đồ không hợp lệ.")
+    kind = {"bar": "vertical", "column": "vertical"}.get(kind, kind)
     if kind not in {"horizontal", "vertical", "line", "donut"}:
         return warn("loại biểu đồ chưa được hỗ trợ trong preview.")
     labels, values = chart.get("labels"), chart.get("values")
@@ -41,9 +54,14 @@ def render_chart(chart: dict[str, Any], kind: str) -> str:
             return warn("giá trị phải là số hữu hạn.")
     except OverflowError:
         return warn("giá trị vượt phạm vi biểu diễn.")
-    shown = [str(value) for value in values]
-    if any(len(value) > 11 for value in shown):
-        return warn("giá trị quá dài; hãy dùng bảng có đơn vị phù hợp.")
+    display_values = chart.get("display_values")
+    if (isinstance(display_values, list) and len(display_values) == len(values)
+            and all(isinstance(label, str) and label.strip() for label in display_values)):
+        shown = display_values
+    else:
+        shown = [_format_value(value) for value in values]
+        if any(len(value) > 11 for value in shown):
+            return warn("giá trị quá dài; hãy dùng bảng có đơn vị phù hợp.")
     scale = max(abs(v) for v in values) or 1
     scaled = [v / scale for v in values]
     low, high = min(0, *scaled), max(0, *scaled)

@@ -43,6 +43,22 @@ def spec_input(path: Path | None) -> dict[str, Any]:
 
     spec = json.loads(path.read_text(encoding='utf-8'))
     schema = json.loads((ROOT / 'schemas/slide_spec.schema.json').read_text(encoding='utf-8'))
+    # An explicit null in an optional sidecar field means it was not supplied.
+    # Required fields and non-null values still go through the normal schema checks.
+    def without_optional_nulls(data: Any, shape: dict[str, Any]) -> Any:
+        if not isinstance(data, dict):
+            return data
+        required = shape.get('required', ())
+        return {key: value for key, value in data.items() if value is not None or key in required}
+
+    spec = without_optional_nulls(spec, schema)
+    if isinstance(spec, dict):
+        properties = schema['properties']
+        if 'meta' in spec:
+            spec['meta'] = without_optional_nulls(spec['meta'], properties['meta'])
+        if isinstance(spec.get('slides'), list):
+            slide_schema = properties['slides']['items']
+            spec['slides'] = [without_optional_nulls(slide, slide_schema) for slide in spec['slides']]
     try:
         jsonschema.validate(spec, schema)
     except jsonschema.ValidationError as exc:
@@ -136,7 +152,7 @@ def choose_content(blocks: list[str], title: str, source: dict[str, Any] | None,
         content: dict[str, Any] = {'title': title, 'paragraphs': blocks[1:] if title else blocks}
         return content, []
 
-    if source.get('layout', 'bullets') not in SIMPLE_LAYOUTS or any(
+    if (source.get('layout') or 'bullets') not in SIMPLE_LAYOUTS or any(
         val not in (None, '', [], {}, False) for key, val in source.items() if key not in STRUCTURED_FIELDS
     ) or spec.get('brand') or source.get('surface') or spec.get('surface_mode'):
         return {}, ['SPEC_LAYOUT_OR_BRAND_NOT_MAPPED']
@@ -148,9 +164,9 @@ def choose_content(blocks: list[str], title: str, source: dict[str, Any] | None,
     content['table'] = grid
     # Footer date is rendered only if it can be bound to this exact page with the rest of the fields.
     date = (spec.get('meta') or {}).get('date_stamp') or ''
-    parts = [content.get('section', ''), content['title'], content.get('subtitle', ''),
-             *content.get('bullets', []), *(value for row in grid for value in row),
-             content.get('callout', ''), content.get('source_citation', '')]
+    parts = [content.get('section') or '', content['title'], content.get('subtitle') or '',
+             *(content.get('bullets') or []), *(value for row in grid for value in row),
+             content.get('callout') or '', content.get('source_citation') or '']
     if logical(' '.join(parts)) != logical(' '.join(blocks)):
         if date and logical(' '.join([*parts, date])) == logical(' '.join(blocks)):
             content['date_stamp'] = date
@@ -166,15 +182,20 @@ def stylesheet(style: dict[str, Any]) -> dict[str, str]:
     tokens = {k: palette.get(key, fallback) for k, (key, fallback) in defaults.items()}
     if any(not isinstance(v, str) or not CSS_HEX.fullmatch(v) for v in tokens.values()):
         raise ValueError('Palette style dùng màu không được renderer hỗ trợ.')
-    font = style.get('font_family', 'Arial')
-    if not re.fullmatch(r'[A-Za-z0-9 _-]{1,60}', font):
+    font = style.get('font_family') or 'Arial'
+    if not isinstance(font, str) or not re.fullmatch(r'[A-Za-z0-9 _-]{1,60}', font):
         raise ValueError('Font style không hợp lệ cho HTML converter.')
-    defaults = style.get('layout_defaults', {})
+    defaults = style.get('layout_defaults') or {}
     margins = defaults.get('margins') or {}
-    title = max(20, min(60, int(defaults.get('title_pt', 24))))
-    body = max(12, min(44, max(int(defaults.get('body_pt', 16)), int(style.get('min_font_pt', 14)))))
-    pad = max(3, min(9, float(margins.get('x_in', .65)) * 8))
-    top = max(2, min(8, float(margins.get('top_in', .35)) * 8))
+
+    def number(data: dict[str, Any], key: str, fallback: int | float) -> int | float:
+        value = data.get(key)
+        return fallback if value is None else value
+
+    title = max(20, min(60, int(number(defaults, 'title_pt', 24))))
+    body = max(12, min(44, max(int(number(defaults, 'body_pt', 16)), int(number(style, 'min_font_pt', 14)))))
+    pad = max(3, min(9, float(number(margins, 'x_in', .65)) * 8))
+    top = max(2, min(8, float(number(margins, 'top_in', .35)) * 8))
     return {**tokens, 'font': f'"{font}"', 'title_size': f'{title}pt', 'body_size': f'{body}pt',
             'inline_pad': f'{pad:g}%', 'block_pad': f'{top:g}%',
             'align': 'center' if style.get('title_kind') == 'hero_phrase' else 'flex-start'}

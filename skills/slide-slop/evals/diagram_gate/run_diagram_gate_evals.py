@@ -20,6 +20,7 @@ import json
 import re
 import sys
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +72,21 @@ def _base_spec(style_id: str = "standard-clean", extra_brand: dict[str, Any] | N
     return spec
 
 
+class _RenderedMarkup(HTMLParser):
+    """Collect classes from HTML elements, not from the shared stylesheet."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.classes: set[str] = set()
+        self.has_svg = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.has_svg |= tag == "svg"
+        for key, value in attrs:
+            if key == "class" and value:
+                self.classes.update(value.split())
+
+
 def _inspect_rendered(pptx_path: Path, html_path: Path | None = None) -> dict[str, Any]:
     prs = Presentation(str(pptx_path))
     w_emu, h_emu = int(prs.slide_width), int(prs.slide_height)
@@ -109,11 +125,17 @@ def _inspect_rendered(pptx_path: Path, html_path: Path | None = None) -> dict[st
     html_info = None
     if html_path and html_path.exists():
         htext = html_path.read_text(encoding="utf-8")
+        markup = _RenderedMarkup()
+        markup.feed(htext)
+        diagram_classes = {
+            "hbar-wrap", "native-chart-wrap", "chart-horizontal", "timeline-strip", "pipeline-strip",
+            "funnel-stack", "matrix-grid", "flywheel-ring", "pillars-strip", "flowchart-svg",
+        }
         html_info = {
             "external_refs": len(re.findall(r'(?:src|href)\s*=\s*["\']https?://', htext, re.IGNORECASE)),
             "gradients": len(re.findall(r"(linear-gradient|radial-gradient)\s*\(", htext, re.IGNORECASE)),
-            "has_diagram_markup": any(k in htext for k in ("hbar-wrap", "timeline-strip", "pipeline-strip", "funnel-stack", "matrix-grid", "flywheel-ring", "pillars-strip", "flowchart-svg")),
-            "has_svg": "<svg" in htext,
+            "has_diagram_markup": bool(diagram_classes & markup.classes),
+            "has_svg": markup.has_svg,
         }
     return {
         "overflow": overflow,
@@ -1008,6 +1030,45 @@ xychart-beta
     )
     record("EVAL-35_FLOWCHART_INVENTED_RELATION_BLOCKED", ok_unord,
            f"status={audit_unord['status']} rules={audit_unord['findings_by_rule']}")
+
+    # HTML preview regressions: verify rendered elements, not shared CSS declarations.
+    def html_case(**slide_data: Any) -> tuple[str, set[str]]:
+        spec = _base_spec()
+        spec["slides"][0].update(slide_data)
+        markup = ha.render_html(spec)
+        parser = _RenderedMarkup()
+        parser.feed(markup)
+        return markup, parser.classes
+
+    for chart_type in ("bar", "column"):
+        chart_html, classes = html_case(unit="tỷ VND", chart={
+            "type": chart_type, "labels": ["A", "B"], "values": [10, 95],
+            "display_values": ["10%", "95 tỷ VND"],
+        })
+        record(f"EVAL-36_HTML_CHART_ALIAS_{chart_type.upper()}",
+               "chart-vertical" in classes and "chart-warning" not in classes
+               and ">10%</text>" in chart_html and ">95 tỷ VND</text>" in chart_html
+               and "<figcaption>tỷ VND</figcaption>" in chart_html,
+               "legacy type, slide-level unit, exact display values")
+    _, empty_classes = html_case(unit="cases", chart={})
+    _, empty_diagram_classes = html_case(layout="diagram_horizontal_bar", unit="cases", chart={})
+    record("EVAL-37_HTML_EMPTY_CHART", all(not ({"chart-warning", "native-chart-wrap"} & classes)
+                                           for classes in (empty_classes, empty_diagram_classes)),
+           "empty charts must not render marks or warning markup")
+    float_html, float_classes = html_case(layout="diagram_horizontal_bar", chart={
+        "labels": ["A", "B", "C"], "values": [1 / 3, 0, -2], "display_values": ["mismatched"],
+    })
+    record("EVAL-38_HTML_FLOAT_LABEL", "chart-horizontal" in float_classes
+           and "chart-warning" not in float_classes and ">0.333333</text>" in float_html
+           and ">-2</text>" in float_html and float_html.count('class="chart-mark chart-cat-') == 2,
+           "format float fallback without changing zero/negative geometry")
+    kpi_html, kpi_classes = html_case(layout="diagram_horizontal_bar", chart={
+        "labels": ["A"], "values": [10], "display_values": ["10%"],
+    }, metrics=[{"label": f"fixture-kpi-{i}", "value": i} for i in range(1, 6)])
+    record("EVAL-39_HTML_KPI_CAP", "chart-horizontal" in kpi_classes and ">10%</text>" in kpi_html
+           and kpi_html.count('class="kpi-mini"') == 4 and "fixture-kpi-4" in kpi_html
+           and "fixture-kpi-5" not in kpi_html and "4/5" in kpi_html and "chart-warning" in kpi_classes,
+           "render the first four KPIs and disclose the omitted KPI")
 
     passed = sum(1 for r in results if r["passed"])
     total = len(results)

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pymupdf as pdf
 
+from pdf_to_html import choose_content, stylesheet
+
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = Path(__file__).with_name('pdf_to_html.py')
 TITLE = 'Status & limits'
@@ -89,6 +91,38 @@ class Conversion(unittest.TestCase):
         result, _, out = self.invoke('bad-count', '--spec', self.write_spec(number=2))
         self.assertEqual(result.returncode, 1)
         self.assertFalse(out.exists())
+
+    def test_optional_nulls_in_sidecar(self):
+        path = Path(self.write_spec())
+        spec = json.loads(path.read_text(encoding='utf-8'))
+        spec['meta'] = {'date_stamp': None}
+        spec['slides'][0].update(section=None, subtitle=BODY, bullets=None, callout=None,
+                                 source_citation=None, layout=None, speaker_notes=None)
+        path.write_text(json.dumps(spec), encoding='utf-8')
+        result, info, out = self.invoke('with-null-optionals', '--spec', str(path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(info['pages'][0]['mode'], 'structured_html')
+        self.assertIn(BODY, out.read_text(encoding='utf-8'))
+
+        # A null required field is still invalid, not silently converted to text.
+        spec['slides'][0]['title'] = None
+        path.write_text(json.dumps(spec), encoding='utf-8')
+        result, _, out = self.invoke('with-null-title', '--spec', str(path))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertFalse(out.exists())
+
+    def test_converter_helpers_allow_optional_nulls(self):
+        content, reasons = choose_content([TITLE, BODY], TITLE, {
+            'title': TITLE, 'subtitle': BODY, 'section': None, 'layout': None,
+            'bullets': None, 'callout': None, 'source_citation': None,
+        }, {})
+        self.assertEqual(reasons, [])
+        self.assertEqual(content['title'], TITLE)
+        default = stylesheet({})
+        self.assertEqual(stylesheet({'layout_defaults': None}), default)
+        self.assertEqual(stylesheet({'font_family': None, 'min_font_pt': None, 'layout_defaults': {
+            'title_pt': None, 'body_pt': None, 'margins': {'x_in': None, 'top_in': None},
+        }}), default)
 
     def test_ambiguous_and_hinted_routing(self):
         result, info, out = self.invoke('ambiguous')

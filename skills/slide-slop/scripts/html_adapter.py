@@ -323,6 +323,13 @@ def _render_flowchart_html(sl: dict[str, Any], pal: dict[str, str], uid: int = 0
     return '<div class="flowchart-wrap">' + "".join(parts) + "</div>"
 
 
+def _chart_with_unit(sl: dict[str, Any]) -> Any:
+    chart = sl.get("chart")
+    if isinstance(chart, dict) and chart and not chart.get("unit") and sl.get("unit"):
+        return {**chart, "unit": sl["unit"]}
+    return chart
+
+
 def _render_diagram_html(
     sl: dict[str, Any],
     layout: str,
@@ -345,20 +352,23 @@ def _render_diagram_html(
         "diagram_donut_chart": "donut",
     }
     if layout in chart_kinds:
-        chart = sl.get("chart")
-        if isinstance(chart, dict) and not chart.get("unit") and sl.get("unit"):
-            chart = {**chart, "unit": sl["unit"]}
-        chart_html = render_chart(chart, chart_kinds[layout])
+        chart_html = render_chart(_chart_with_unit(sl), chart_kinds[layout])
         metrics = list(sl.get("metrics") or [])
-        if layout == "diagram_horizontal_bar" and 0 < len(metrics) <= 4 and chart_html.startswith("<figure"):
+        if layout == "diagram_horizontal_bar" and metrics and chart_html.startswith("<figure"):
             summary = "".join(
                 f'<div class="kpi-mini"><div class="val">{_esc(m.get("value", ""))}</div>'
                 f'<div class="lbl">{_esc(m.get("label"))}</div>'
                 + (f'<div class="dlt">{_esc(m["delta"])}</div>' if m.get("delta") else "")
                 + "</div>"
-                for m in metrics
+                for m in metrics[:4]
             )
-            return f'<div class="diagram-split">{chart_html}<div class="kpi-mini-grid">{summary}</div></div>'
+            omitted = len(metrics) - 4
+            notice = (
+                f'<p class="chart-warning" role="note">Chỉ hiển thị 4/{len(metrics)} chỉ số; '
+                f'{omitted} chỉ số còn lại không hiển thị trong preview.</p>'
+                if omitted > 0 else ""
+            )
+            return f'<div class="diagram-split">{chart_html}<div><div class="kpi-mini-grid">{summary}</div>{notice}</div></div>'
         return chart_html
 
     if layout == "diagram_timeline":
@@ -644,11 +654,13 @@ def _render_slide_inner(
         body_parts.append(f'<div class="table-wrap"><table class="ppt-table"><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>')
 
     if not layout.startswith("diagram_") and sl.get("chart") is not None:
-        chart = sl["chart"]
-        kind = chart.get("type", "vertical") if isinstance(chart, dict) else "vertical"
+        chart = _chart_with_unit(sl)
+        kind = (chart.get("type") or "vertical") if isinstance(chart, dict) else "vertical"
         if not isinstance(kind, str):
             kind = "unsupported"
-        body_parts.append(render_chart(chart, kind))
+        fragment = render_chart(chart, kind)
+        if fragment:
+            body_parts.append(fragment)
 
     if sl.get("callout") and layout not in {"corp_market_funnel"}:
         body_parts.append(f'<div class="callout-line">{_esc(sl["callout"])}</div>')
