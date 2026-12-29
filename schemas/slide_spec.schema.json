@@ -5,6 +5,24 @@
   "required": ["slides"],
   "properties": {
     "style_id": { "type": "string", "default": "standard-clean" },
+    "template": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": ["canva_brand_template", "canva_design", "canva_ai_create", "local_style", "local_archetype"]
+        },
+        "archetype_id": { "type": "string" },
+        "style_id": { "type": "string" },
+        "canva_template_id": { "type": ["string", "null"], "default": null },
+        "canva_design_id": { "type": ["string", "null"], "default": null },
+        "brand_kit_id": { "type": ["string", "null"], "default": null },
+        "match_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "match_reasons": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "surface_mode": { "type": "string", "enum": ["light", "dark", "mixed", "auto", "ask"], "default": "ask" }
+      },
+      "default": {}
+    },
     "aspect_ratio": { "type": "string", "enum": ["16:9", "4:3"], "default": "16:9" },
     "language": { "type": "string", "enum": ["vi", "en", "ja", "multi"], "default": "vi" },
     "output_path": { "type": "string", "default": ".anti-slop/output.pptx" },

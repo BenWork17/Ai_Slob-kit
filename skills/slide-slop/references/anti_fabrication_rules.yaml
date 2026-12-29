@@ -1,6 +1,6 @@
 # Quy tắc Chống Bịa Dữ Kiện (Anti-Fabrication) cho slide-slop
 # Load Scope: nạp trong mọi workflow GUARD/FIX có xuất số liệu, biểu đồ, bảng, sơ đồ, trích dẫn hoặc khi input thiếu nguồn.
-version: "1.2"
+version: "1.3"
 purpose: "Ngăn tuyệt đối việc tự bịa số liệu, nguồn, nhãn trục, quan hệ sơ đồ, tỷ lệ %, nút/mũi tên hoặc kết luận không có căn cứ từ input/evidence_dir."
 
 evidence_states:
@@ -143,6 +143,49 @@ check_rules_mapping:
     layer: script
     severity: WARNING
     check: "Mermaid classDef/style/themeVariables dùng màu slop bị cấm đã được ghi đè an toàn bằng palette brand/NDR (ghi nhận cảnh báo, không render màu gốc)."
+  - code: SLIDE-CANVA-01
+    layer: hard_gate
+    severity: CRITICAL
+    check: "Số liệu quan trọng từ slide_spec bị Canva làm rơi/biến đổi, hoặc Canva sinh thêm số liệu/tỷ lệ % không có trong slide_spec/source/evidence."
+    effect: "Hard Gate <= 59 BLOCKED"
+  - code: SLIDE-CANVA-02
+    layer: script
+    severity: WARNING
+    check: "Placeholder còn sót trên thiết kế Canva ([cần bổ sung...], Lorem ipsum, Click to add, Untitled, TBD...)."
+  - code: SLIDE-CANVA-03
+    layer: script
+    severity: WARNING
+    check: "Text trên thiết kế Canva chứa banned AI phrase hoặc emoji vượt ngưỡng cho phép."
+  - code: SLIDE-CANVA-04
+    layer: script
+    severity: WARNING
+    check: "Canva thiếu trang/slide so với slide_spec, tiêu đề bị đổi/rơi hoặc thiếu source_citation bắt buộc trên slide dữ liệu."
+
+canva_verification_rules:
+  defaults:
+    require_citation: true
+    require_speaker_notes: false
+    max_emoji_per_slide: 0
+  output_files:
+    canva_verify_report: ".anti-slop/canva_verify_report.json"
+    slop_findings: ".anti-slop/slop_findings.json"
+  rules:
+    - code: SLIDE-CANVA-01
+      layer: hard_gate
+      severity: CRITICAL
+      description: "Significant number missing/altered vs slide_spec or unsourced extra metric invented in Canva."
+    - code: SLIDE-CANVA-02
+      layer: script
+      severity: WARNING
+      description: "Unresolved placeholder text remains in Canva design."
+    - code: SLIDE-CANVA-03
+      layer: script
+      severity: WARNING
+      description: "Banned AI phrase or emoji slop found in Canva text."
+    - code: SLIDE-CANVA-04
+      layer: script
+      severity: WARNING
+      description: "Structural mismatch: missing pages, altered titles, or missing required citation."
 
 missing_data_protocol:
   no_evidence_dir: "Cho phép hiển thị số liệu lấy nguyên văn từ input nhưng bắt buộc gắn nhãn UNVERIFIED + nguồn 'User-provided input'; cấm bơm số ngoài input."
@@ -165,4 +208,6 @@ verification_outputs:
   scripts:
     - "skills/slide-slop/scripts/mermaid_adapter.py"
     - "skills/slide-slop/scripts/diagram_planner.py"
+    - "skills/slide-slop/scripts/template_matcher.py"
+    - "skills/slide-slop/scripts/canva_bridge.py"
     - "skills/slide-slop/scripts/check_anti_fabrication.py"

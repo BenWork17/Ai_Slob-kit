@@ -7,6 +7,7 @@
 | Stage | Thời điểm | Nội dung kiểm tra |
 |---|---|---|
 | `preflight` | Trước khi lập `slide_spec.json` | `style_id` (`DISAMBIGUATE`), `mode`, `output_format`, `surface_mode` khi set up brand/deck mới, `brand_kit_path`/logo |
+| `template_selection` | Sau `template_matcher.py` / Canva discovery | Ứng viên template Canva/local sát điểm (`DISAMBIGUATE`), điểm `< 0.50`, xung đột template với nội dung, hoặc yêu cầu Canva nhưng connector chưa khả dụng |
 | `complexity_gate` | Sau khi đo độ phức tạp input | Điểm >= 45? Có cấu trúc số liệu/bước/mốc/vòng lặp/ma trận không? |
 | `diagram_gate` | Chọn loại biểu đồ/sơ đồ | Thiếu số liệu/đơn vị/trục/thứ tự quan hệ? Trùng điểm 2 loại hình? > 6 mục? |
 | `anti_fabrication` | Trước và sau khi dựng `slide_spec.json` | Số mâu thuẫn input vs evidence, số không có nguồn, tự chuyển %, tự nối mũi tên, placeholder sót |
@@ -27,6 +28,9 @@ Kích hoạt khi gặp bất kỳ điều kiện nào:
 10. Có **> 6 hạng mục** nhưng chưa rõ nên tách 2 slide, dùng bảng đầy đủ, hay giữ Top 6 + Other.
 11. Tài liệu nguồn chưa có/không đọc được trong khi người dùng kỳ vọng số liệu chính xác.
 12. Còn placeholder `[cần bổ sung: ...]` ở bước render bản final (`--final`).
+13. **Template selection mơ hồ hoặc ngang điểm** (`stage: template_selection`): `template_matcher.py match-local` hoặc `rank-canva` trả `DISAMBIGUATE` (điểm top 2–3 sát nhau < `0.15` hoặc điểm `< 0.50`), hoặc nội dung quá ngắn/mơ hồ để chọn template. **Không** tự ý gán `standard-clean` hoặc template đầu tiên.
+14. **Người dùng yêu cầu Canva nhưng Canva MCP chưa khả dụng** (thiếu connector/scope auth) và chưa xác nhận fallback sang local `.pptx`/`.html`.
+15. **Kết quả hậu kiểm Canva có `SLIDE-CANVA-01` (hard_gate)** hoặc Canva AI làm đổi/rơi số liệu hay để sót placeholder ở bản final → dừng báo lỗi và hỏi cách xử lý (sửa qua `edit-design` hay tạo lại bản mới).
 
 ## 3. Khi Nào Chỉ Ghi Chú Không Chặn (`blocking: false`)
 
@@ -42,15 +46,15 @@ Ghi file `.anti-slop/clarifications.json` (không ghi đè `output.pptx` chính 
 ```json
 {
   "status": "NEEDS_CLARIFICATION",
-  "stage": "preflight | complexity_gate | diagram_gate | anti_fabrication | render",
+  "stage": "template_selection | preflight | complexity_gate | diagram_gate | anti_fabrication | render",
   "blocking": true,
   "generated_at": "2026-12-28T08:00:00+00:00",
-  "source_plan": ".anti-slop/diagram_plan.json",
+  "source_plan": ".anti-slop/template_selection.json",
   "questions": [
     {
       "id": "Q1",
-      "stage": "diagram_gate",
-      "field": "surface_mode | chart_type | evidence_metric | unit | relationship_order | matrix_axes | flywheel_center | too_many_categories | brand_asset",
+      "stage": "template_selection",
+      "field": "template_selection | canva_connector | surface_mode | chart_type | evidence_metric | unit | relationship_order | matrix_axes | flywheel_center | too_many_categories | brand_asset",
       "blocking": true,
       "question": "Câu hỏi cụ thể, ngắn gọn?",
       "options": ["Lựa chọn A", "Lựa chọn B"],
@@ -71,6 +75,6 @@ Ghi file `.anti-slop/clarifications.json` (không ghi đè `output.pptx` chính 
 - Liệt kê câu hỏi đánh số, gợi ý mặc định (nếu có), nêu rõ dữ liệu nào đang thiếu/mâu thuẫn và file nào chứa nó (`.anti-slop/clarifications.json`).
 - **Không tự đoán số liệu, nguồn, quan hệ sơ đồ hay nền sáng/tối** khi chưa được trả lời.
 - Sau khi người dùng trả lời:
-  1. Cập nhật câu trả lời vào `slide_spec.json` / `diagram_plan.json` / `brand_kit.yaml`.
+  1. Cập nhật câu trả lời vào `slide_spec.json` / `template_selection.json` / `diagram_plan.json` / `brand_kit.yaml`.
   2. Ghi lại mục đã xử lý vào `resolved[]` trong `clarifications.json` (kèm câu trả lời người dùng).
-  3. Chạy lại `diagram_planner.py` + `check_anti_fabrication.py` rồi tiếp tục workflow `GUARD`/`FIX`.
+  3. Chạy lại `template_matcher.py` (nếu đổi template), `diagram_planner.py`, `check_anti_fabrication.py` và `canva_bridge.py verify` (nếu dùng Canva) rồi tiếp tục workflow `GUARD`/`FIX`.

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Slide Template Selection (.anti-slop/template_selection.json)",
+  "type": "object",
+  "required": ["status", "resolved_mode"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["SELECTED", "DISAMBIGUATE", "NO_MATCH"]
+    },
+    "resolved_mode": {
+      "type": "string",
+      "enum": ["GUARD", "FIX"]
+    },
+    "strategy": {
+      "type": "string",
+      "enum": ["canva_first", "explicit_canva", "local"]
+    },
+    "selected_source": {
+      "type": ["string", "null"],
+      "enum": ["canva_brand_template", "canva_design", "canva_ai_create", "local_style", "local_archetype", null]
+    },
+    "selected_id": { "type": ["string", "null"] },
+    "selected_name": { "type": ["string", "null"] },
+    "archetype_id": { "type": ["string", "null"] },
+    "mapped_style_id": { "type": ["string", "null"] },
+    "match_score": { "type": "number", "minimum": 0, "maximum": 1 },
+    "margin": { "type": "number" },
+    "reasons": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommended_action": {
+      "type": "string",
+      "enum": [
+        "autofill-design",
+        "create-design-from-brand-template",
+        "create-design",
+        "disambiguate",
+        "local-render",
+        "none"
+      ]
+    },
+    "fallback_used": { "type": "boolean", "default": false },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "score"],
+        "properties": {
+          "source": { "type": "string" },
+          "id": { "type": ["string", "null"] },
+          "name": { "type": ["string", "null"] },
+          "archetype_id": { "type": ["string", "null"] },
+          "mapped_style_id": { "type": ["string", "null"] },
+          "score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "margin_vs_top": { "type": "number" },
+          "dataset_ready": { "type": ["boolean", "null"] },
+          "reasons": { "type": "array", "items": { "type": "string" } },
+          "action": { "type": "string" }
+        }
+      }
+    },
+    "content_profile_ref": { "type": "string" },
+    "content_profile_summary": { "type": "object" },
+    "canva_hints": {
+      "type": "object",
+      "properties": {
+        "search_queries": { "type": "array", "items": { "type": "string" } },
+        "needs_brand_kit": { "type": "boolean" },
+        "mcp_server_url": { "type": "string" },
+        "tool_sequence": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "clarification_questions": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  }
+}
