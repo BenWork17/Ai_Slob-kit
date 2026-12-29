@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 confidence_threshold: 0.70
 min_margin: 0.15
 
@@ -7,7 +7,7 @@ styles:
     fallback: standard-clean
     packs:
       standard-clean:
-        owner: LEAD
+        owner: "Nguyễn Đình Huy (LEAD)"
         languages: ["vi", "en"]
         triggers: ["mặc định", "chuẩn", "default", "standard", "cơ bản"]
         anti_triggers: []
@@ -16,7 +16,7 @@ styles:
         description: "Bản chuẩn gọn, sạch, trung tính dùng làm fallback mặc định."
 
       jp-corporate:
-        owner: M1
+        owner: "Nguyễn Bá Nam"
         languages: ["ja", "vi"]
         triggers: ["nhật", "japan", "jp", "お客様", "ringi", "稟議", "ho-ren-so", "horenso", "sier", "outsource", "phụ lục", "rủi ro"]
         anti_triggers: ["pitch sân khấu", "ted", "10/20/30"]
@@ -25,7 +25,7 @@ styles:
         description: "Doanh nghiệp Nhật: đầy đủ bối cảnh, bảng biểu, rủi ro, nguồn/ngày & Appendix."
 
       academic-defense:
-        owner: M2
+        owner: "Lê Minh"
         languages: ["vi", "en"]
         triggers: ["đồ án", "khóa luận", "học thuật", "academic", "paper", "bảo vệ", "hội nghị", "seminar", "beamer", "latex", "công thức", "thực nghiệm"]
         anti_triggers: ["gọi vốn", "bán hàng"]
@@ -33,20 +33,14 @@ styles:
         style_file: "skills/slide-slop/styles/academic-defense.yaml"
         description: "Học thuật / Bảo vệ: nền sáng, body >= 20pt, 2 cột math+trực giác, LaTeX chuẩn & backup slides."
 
-      consulting-mbb:
-        owner: M3
-        languages: ["en", "vi"]
-        triggers: ["mckinsey", "bcg", "bain", "mbb", "tư vấn", "consulting", "chiến lược", "báo cáo sếp", "c-level", "read-deck", "ra quyết định", "action title", "mece"]
-        anti_triggers: ["ít chữ tối đa", "keynote sân khấu"]
-        skill: "skills/slide-slop/SKILL.md"
-        style_file: "skills/slide-slop/styles/consulting-mbb.yaml"
-        description: "Tư vấn chiến lược: Action Title (Flip Test), MECE, read-deck có citation mọi chart."
-
       western-keynote:
-        owner: M4
+        owner: "Phan Gia Bảo"
         languages: ["en", "vi"]
         triggers: ["keynote", "pitch", "apple", "ted", "sân khấu", "ra mắt sản phẩm", "gọi vốn", "zen", "10/20/30", "tối giản", "minimal", "ít chữ"]
         anti_triggers: ["bảng dày", "ringi", "read-deck"]
         skill: "skills/slide-slop/SKILL.md"
         style_file: "skills/slide-slop/styles/western-keynote.yaml"
         description: "Keynote / Pitch: 1 ý/slide, <= 25 từ, font >= 30pt, tương phản mạnh + speaker_notes."
+
+# Backlog after v1.0 (removed from active Sprint 1 routing):
+#   consulting-mbb -> deferred while Nguyễn Văn Chương leads HTML previews for all 3 active styles.

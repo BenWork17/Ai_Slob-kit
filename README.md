@@ -2,7 +2,7 @@
 
 Bộ **Skill + Script kiểm chứng nội bộ** giúp **chống (`GUARD`)** và **sửa an toàn (`FIX`)** AI Slop trên cả 5 loại đầu ra, chạy đồng nhất trên **Claude Code · Codex · Antigravity**.
 
-**Thứ tự phát triển (1 Sprint = 1 Output, cả 5 người cùng làm — mỗi người 1 style):**
+**Thứ tự phát triển (1 Sprint = 1 Output · 3 style chính + 1 HTML/FE + 1 LEAD):**
 1. **Slide** (`slide-slop` — **`.pptx` chính** + `.html` phụ) — Sprint 1 (`28/12–04/01`)
 2. **Báo cáo & Biểu đồ** (`report-slop`) — Sprint 2 (`05/01–11/01`)
 3. **File Text** (`text-slop`) — Sprint 3 (`12/01–18/01`)
@@ -27,8 +27,10 @@ python evals/run_evals.py
 ```
 
 ## Tài liệu dự án (`docs/`)
-- [WBS tổng thể](docs/WBS_ANTI_SLOP_KIT.md)
-- [Kiến trúc Style Router & Skills](docs/ARCHITECTURE_ROUTER_AND_SKILLS.md)
-- [Kế hoạch 5 người (ma trận 5×5, chu kỳ T3 → T2)](docs/PLAN_5_NGUOI_6_TUAN.md)
-- [Sprint 1 chi tiết — `slide-slop` (PPTX chính + HTML phụ)](docs/SPRINT_1_DETAIL.md)
-- [Trang mẫu trực quan Trước / Sau (`anti_slop_kit_showcase.html`)](docs/anti_slop_kit_showcase.html)
+- [Mục lục & quy tắc Daily Note](docs/README.md)
+- [Kiến trúc Style Router & Skills](docs/01_architecture/router_and_skills.md) · [Glossary](docs/01_architecture/glossary.md)
+- [Master Schedule — Output giả định từng Sprint](docs/02_planning/master_schedule.md)
+- [WBS tổng thể](docs/02_planning/wbs.md) · [Kế hoạch 5 người (3 style + HTML Adapter)](docs/02_planning/team_plan.md)
+- [Sprint 1 — `slide-slop` (PPTX chính + HTML phụ)](docs/03_sprints/sprint_01.md)
+- [ADR 0001 — Declarative Zone-Based Layout](docs/04_decisions/0001_declarative_zone_layout.md)
+- [Trang mẫu trực quan Trước / Sau (`showcase.html`)](docs/05_showcase/showcase.html)

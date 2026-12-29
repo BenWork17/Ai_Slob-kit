@@ -1,7 +1,7 @@
 ## Tóm tắt thay đổi
 - Sprint / Ticket: `S1-XX`
 - Output: `slide-slop` | `report-slop` | `text-slop` | `code-slop` | `frontend-slop` | `core`
-- Style ID: `standard-clean` | `jp-corporate` | `academic-defense` | `consulting-mbb` | `western-keynote`
+- Style ID: `standard-clean` | `jp-corporate` | `academic-defense` | `western-keynote` | `html-preview`
 
 ## Checklist bắt buộc trước khi merge
 - [ ] Chỉ sửa file trong phạm vi được phân công (không chạm file khóa ngoài ticket)

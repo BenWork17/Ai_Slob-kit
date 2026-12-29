@@ -1,15 +1,15 @@
-"""Primary PPTX adapter (Ticket S1-07 · Owner: Nguyễn Đình Huy / Nguyễn Bá Nam).
+"""Primary PPTX adapter — Declarative Zone-Based Layout Engine (ADR 0001).
 
-Design principle: ZERO-CRASH DEFAULTS.
-Any missing optional input (template_pptx, logo_path, palette, font, meta, footer,
-aspect_ratio, layout, citation, etc.) automatically resolves to a clean, safe default
-and records a warning instead of crashing.
+Design principles:
+1. ZERO-CRASH DEFAULTS: missing optional inputs (template_pptx, logo_path, palette,
+   font, meta, footer, aspect_ratio, layout, etc.) resolve safely with warnings.
+2. 3-TIER PRIORITY: spec.brand.* (user override) > styles/<id>.yaml > adapter fallback.
+3. DECLARATIVE ZONES: layouts only declare WHICH content goes in WHICH zone via ZonePlan.
+   This shared module handles coordinates, font sizing, colors, overflow checks, and
+   unrendered-content warnings.
 
 Usage:
-    # Inspect resolved defaults without requiring python-pptx:
     python skills/slide-slop/scripts/pptx_adapter.py --spec sample.json --dry-run
-
-    # Render editable .pptx (requires: pip install python-pptx pyyaml):
     python skills/slide-slop/scripts/pptx_adapter.py --spec sample.json --out .anti-slop/output.pptx
 """
 
@@ -20,9 +20,10 @@ import copy
 import importlib.util
 import json
 import re
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -54,22 +55,90 @@ SAFE_FONTS: dict[str, str] = {
 
 DEFAULT_LAYOUT_MAX_CHARS: dict[str, int] = {
     "cover": 120,
+    "single": 520,
     "bullets": 420,
     "two_col": 480,
+    "two_col_wide_left": 500,
     "table": 600,
-    "metric_chart": 300,
+    "metric_chart": 320,
+    "top_bottom": 500,
     "chart": 260,
     "appendix": 700,
     "closing": 140,
 }
 
+# Normalized zone rects (x, y, w, h) relative to body area (cover/closing use full canvas)
+ZONE_TEMPLATES: dict[str, dict[str, tuple[float, float, float, float]]] = {
+    "cover": {
+        "title": (0.0, 0.28, 1.0, 0.22),
+        "subtitle": (0.0, 0.52, 1.0, 0.10),
+        "meta": (0.0, 0.68, 1.0, 0.08),
+    },
+    "closing": {
+        "main": (0.0, 0.34, 1.0, 0.22),
+        "meta": (0.0, 0.60, 1.0, 0.12),
+    },
+    "single": {
+        "main": (0.0, 0.0, 1.0, 1.0),
+    },
+    "two_col": {
+        "left": (0.0, 0.0, 0.48, 1.0),
+        "right": (0.52, 0.0, 0.48, 1.0),
+    },
+    "two_col_wide_left": {
+        "left": (0.0, 0.0, 0.61, 1.0),
+        "right": (0.64, 0.0, 0.36, 1.0),
+    },
+    "metric_chart": {
+        "primary_left": (0.0, 0.0, 0.38, 1.0),
+        "primary_right": (0.41, 0.0, 0.59, 1.0),
+    },
+    "top_bottom": {
+        "top": (0.0, 0.0, 1.0, 0.48),
+        "bottom": (0.0, 0.52, 1.0, 0.48),
+    },
+}
+
+# Keys inspected when checking for silently dropped slide content
+TRACKED_CONTENT_KEYS = (
+    "bullets",
+    "table",
+    "chart",
+    "hero_metric",
+    "math_png_path",
+    "math_latex",
+    "images",
+    "callout",
+    "code_block",
+    "quote",
+)
+
 MARGIN_X_IN = 0.65
 HEADER_TOP_IN = 0.35
 FOOTER_HEIGHT_IN = 0.40
+HEADER_BLOCK_HEIGHT_IN = 1.25
+ZONE_STACK_GAP_IN = 0.18
+
+
+@dataclass
+class ZonePlan:
+    """Declarative mapping from zone name -> content key(s) on a slide."""
+
+    template: str
+    slots: dict[str, str | list[str]] = field(default_factory=dict)
+
+    def normalized_slots(self) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for zone_name, items in self.slots.items():
+            if isinstance(items, str):
+                out[zone_name] = [items]
+            else:
+                out[zone_name] = list(items)
+        return out
 
 
 # ---------------------------------------------------------------------------
-# 1. Defaults & style loading (pure Python — works without python-pptx)
+# 1. Defaults, style loading & pure-Python planning (works without python-pptx)
 # ---------------------------------------------------------------------------
 
 def load_style(style_id: str) -> tuple[dict[str, Any], list[str]]:
@@ -86,7 +155,7 @@ def load_style(style_id: str) -> tuple[dict[str, Any], list[str]]:
 
 
 def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[str]]:
-    """Fill every missing field with a safe default. Never mutates caller's dict."""
+    """Fill missing fields safely using priority: spec.brand.* > style YAML > fallback."""
     s = copy.deepcopy(spec)
     warnings: list[str] = []
 
@@ -124,7 +193,7 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
     meta.setdefault("confidential_label", "")
     s["meta"] = meta
 
-    # Brand & asset defaults (with existence checks)
+    # Brand & placement defaults
     brand = dict(s.get("brand") or {})
     tpl = brand.get("template_pptx")
     if tpl and not Path(tpl).exists():
@@ -140,7 +209,6 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
         logo = None
     brand["logo_path"] = logo
 
-    # Layout & placement defaults — priority: user override (spec.brand.*) > style YAML > adapter fallback
     style_layout = dict(style.get("layout_defaults") or {})
     style_margins = dict(style_layout.get("margins") or {})
     valid_logo_pos = {"top_right", "top_left", "bottom_right", "bottom_left", "hidden"}
@@ -167,7 +235,6 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
     if "show_page_number" not in brand:
         brand["show_page_number"] = bool(style_layout.get("show_page_number", True))
 
-    # Palette & font resolution (override > style YAML > global default)
     palette = DEFAULT_PALETTE.copy()
     palette.update(style.get("palette") or {})
     palette.update(brand.get("palette_override") or {})
@@ -188,7 +255,7 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
         sl = dict(raw_slide)
         sl.setdefault("index", idx)
         sl.setdefault("section", "")
-        layout = sl.get("layout") or ("cover" if idx == 1 and len(s["slides"]) > 1 else "bullets")
+        layout = sl.get("layout") or ("cover" if idx == 1 and len(s["slides"]) > 1 else "single")
         sl["layout"] = layout
         sl.setdefault("title", f"Slide {idx}")
         sl.setdefault("subtitle", "")
@@ -202,7 +269,6 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
         sl.setdefault("is_appendix", False)
         sl.setdefault("max_chars", DEFAULT_LAYOUT_MAX_CHARS.get(layout, 420))
 
-        # Validate image paths cleanly
         clean_imgs = []
         for img in sl["images"]:
             img_path = img.get("path", "")
@@ -211,7 +277,6 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
             clean_imgs.append({"path": img_path, "caption": img.get("caption", ""), "fit": img.get("fit", "contain")})
         sl["images"] = clean_imgs
 
-        # Warn on missing citation when required by style
         if style.get("require_citation") and not sl["source_citation"] and layout in {"table", "chart", "metric_chart"}:
             warnings.append(f"slide {idx}: style '{s['style_id']}' requires source_citation")
 
@@ -240,6 +305,73 @@ def resolve_defaults(spec: dict[str, Any], style: dict[str, Any] | None = None) 
     return s, warnings
 
 
+def default_build_plan(slide: dict[str, Any], style: dict[str, Any]) -> ZonePlan:
+    """Default declarative plan used when a style layout does not supply build_plan()."""
+    if slide.get("layout") == "cover":
+        return ZonePlan(template="cover", slots={"title": "title", "subtitle": "subtitle", "meta": "meta"})
+    if slide.get("layout") == "closing":
+        return ZonePlan(template="closing", slots={"main": "title", "meta": "subtitle"})
+
+    if slide.get("table"):
+        items = ["table"] + (["callout"] if slide.get("callout") else [])
+        return ZonePlan(template="single", slots={"main": items})
+
+    if slide.get("chart") and slide.get("hero_metric"):
+        left_items = ["hero_metric"] + (["bullets"] if slide.get("bullets") else [])
+        return ZonePlan(template="metric_chart", slots={"primary_left": left_items, "primary_right": ["chart"]})
+
+    if slide.get("math_png_path") and slide.get("bullets"):
+        return ZonePlan(template="two_col", slots={"left": ["math_png_path"], "right": ["bullets"]})
+
+    if slide.get("chart") and slide.get("bullets"):
+        return ZonePlan(template="two_col", slots={"left": ["bullets"], "right": ["chart"]})
+
+    if slide.get("chart"):
+        return ZonePlan(template="single", slots={"main": ["chart"]})
+
+    if slide.get("images") and slide.get("bullets"):
+        return ZonePlan(template="two_col_wide_left", slots={"left": ["bullets"], "right": ["images"]})
+
+    main_items = [k for k in ("hero_metric", "quote", "bullets", "code_block", "images", "callout") if slide.get(k)]
+    return ZonePlan(template="single", slots={"main": main_items or ["bullets"]})
+
+
+def find_unrendered_keys(slide: dict[str, Any], rendered_keys: set[str]) -> list[str]:
+    """Report non-empty tracked content keys that a layout plan forgot to place in any zone."""
+    missing: list[str] = []
+    for key in TRACKED_CONTENT_KEYS:
+        val = slide.get(key)
+        if not val:
+            continue
+        if key == "math_latex" and "math_png_path" in rendered_keys:
+            continue
+        if key not in rendered_keys:
+            missing.append(key)
+    return missing
+
+
+def resolve_zone_rect(slide_w_in: float, slide_h_in: float, brand: dict[str, Any],
+                      template_name: str, zone_name: str) -> tuple[float, float, float, float]:
+    """Convert normalized zone ratio to absolute (left_in, top_in, width_in, height_in)."""
+    tpl = ZONE_TEMPLATES.get(template_name) or ZONE_TEMPLATES["single"]
+    rx, ry, rw, rh = tpl.get(zone_name) or next(iter(tpl.values()))
+    lay = brand.get("layout") or {}
+    x_margin = float(lay.get("x_in", MARGIN_X_IN))
+    top_margin = float(lay.get("top_in", HEADER_TOP_IN))
+    footer_h = float(lay.get("footer_in", FOOTER_HEIGHT_IN)) if lay.get("show_footer", True) else 0.15
+
+    if template_name in {"cover", "closing"}:
+        area_x, area_y = x_margin, 0.0
+        area_w, area_h = slide_w_in - 2 * x_margin, slide_h_in
+    else:
+        area_x = x_margin
+        area_y = top_margin + HEADER_BLOCK_HEIGHT_IN
+        area_w = slide_w_in - 2 * x_margin
+        area_h = max(1.0, slide_h_in - area_y - footer_h - 0.25)
+
+    return (area_x + rx * area_w, area_y + ry * area_h, rw * area_w, rh * area_h)
+
+
 def estimate_text_overflow(text: str, width_in: float, height_in: float, font_pt: float, lang: str = "vi") -> bool:
     """Rough char-capacity check to flag likely PPTX textbox overflow early."""
     if not text:
@@ -252,8 +384,54 @@ def estimate_text_overflow(text: str, width_in: float, height_in: float, font_pt
     return est_lines > max_lines
 
 
+def plan_slide_zones(
+    spec: dict[str, Any],
+    style: dict[str, Any],
+    plan_fn: Callable[[dict[str, Any], dict[str, Any]], ZonePlan] | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Compute zone plans, overflow checks, and unrendered-content warnings without python-pptx."""
+    planner = plan_fn or default_build_plan
+    w_in, h_in = ASPECT_RATIOS[spec["aspect_ratio"]]
+    brand = spec["brand"]
+    lang = spec["language"]
+    body_pt = float((brand.get("layout") or {}).get("body_pt", 16))
+    plans_out: list[dict[str, Any]] = []
+    warnings: list[str] = []
+
+    for sl in spec["slides"]:
+        plan = planner(sl, style)
+        if plan.template not in ZONE_TEMPLATES:
+            warnings.append(f"slide {sl['index']}: unknown template '{plan.template}' -> fallback 'single'")
+            plan = ZonePlan(template="single", slots=plan.slots)
+
+        slots = plan.normalized_slots()
+        rendered: set[str] = set()
+        resolved_zones: dict[str, dict[str, Any]] = {}
+        for z_name, keys in slots.items():
+            rect = resolve_zone_rect(w_in, h_in, brand, plan.template, z_name)
+            resolved_zones[z_name] = {"rect_in": [round(v, 2) for v in rect], "items": keys}
+            for k in keys:
+                if k == "bullets" and sl.get("bullets"):
+                    joined = "\n".join(sl["bullets"])
+                    if estimate_text_overflow(joined, rect[2], rect[3], body_pt, lang):
+                        warnings.append(f"slide {sl['index']} zone '{z_name}': bullets may overflow at {body_pt:.0f}pt")
+                elif k == "callout" and sl.get("callout"):
+                    if estimate_text_overflow(sl["callout"], rect[2], rect[3], max(11, body_pt - 2), lang):
+                        warnings.append(f"slide {sl['index']} zone '{z_name}': callout may overflow")
+                if sl.get(k) or k in {"title", "subtitle", "meta"}:
+                    rendered.add(k)
+
+        missing = find_unrendered_keys(sl, rendered)
+        if missing:
+            warnings.append(f"slide {sl['index']}: unrendered content: {missing}")
+
+        plans_out.append({"index": sl["index"], "template": plan.template, "zones": resolved_zones})
+
+    return plans_out, warnings
+
+
 # ---------------------------------------------------------------------------
-# 2. python-pptx helpers (imported by styles/layouts/*)
+# 2. Internal python-pptx rendering primitives (module-owned, zero layout math for callers)
 # ---------------------------------------------------------------------------
 
 def _require_pptx():
@@ -265,12 +443,10 @@ def _require_pptx():
         from pptx.util import Inches, Pt
         return Presentation, RGBColor, MSO_SHAPE, PP_ALIGN, Inches, Pt
     except ImportError as exc:
-        raise RuntimeError(
-            "Thiếu thư viện python-pptx. Cài bằng: pip install python-pptx"
-        ) from exc
+        raise RuntimeError("Thiếu thư viện python-pptx. Cài bằng: pip install python-pptx") from exc
 
 
-def hex_to_rgb(hex_color: str):
+def _hex_to_rgb(hex_color: str):
     _, RGBColor, *_ = _require_pptx()
     h = hex_color.lstrip("#")
     if len(h) != 6:
@@ -278,71 +454,13 @@ def hex_to_rgb(hex_color: str):
     return RGBColor(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
-def new_presentation(spec: dict[str, Any]):
-    Presentation, _, _, _, Inches, _ = _require_pptx()
-    tpl = spec["brand"].get("template_pptx")
-    if tpl and Path(tpl).exists():
-        prs = Presentation(tpl)
-    else:
-        prs = Presentation()
-        w_in, h_in = ASPECT_RATIOS[spec["aspect_ratio"]]
-        prs.slide_width = Inches(w_in)
-        prs.slide_height = Inches(h_in)
-    return prs
-
-
-def add_blank_slide(prs):
-    layout = prs.slide_layouts[6] if len(prs.slide_layouts) > 6 else prs.slide_layouts[0]
-    return prs.slides.add_slide(layout)
-
-
-def set_slide_background(slide, hex_color: str) -> None:
-    fill = slide.background.fill
-    fill.solid()
-    fill.fore_color.rgb = hex_to_rgb(hex_color)
-
-
-def add_accent_bar(slide, prs, hex_color: str, height_in: float = 0.06) -> None:
-    _, _, MSO_SHAPE, _, Inches, _ = _require_pptx()
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, Inches(height_in))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = hex_to_rgb(hex_color)
-    bar.line.fill.background()
-
-
-def draw_logo(slide, prs, brand: dict[str, Any]) -> None:
-    _, _, _, _, Inches, _ = _require_pptx()
-    logo_path = brand.get("logo_path")
-    pos = brand.get("logo_position", "top_right")
-    if pos == "hidden" or not logo_path or not Path(logo_path).exists():
-        return
-    lay = brand.get("layout") or {}
-    x_in = float(lay.get("x_in", MARGIN_X_IN))
-    top_in = float(lay.get("top_in", HEADER_TOP_IN))
-    h = Inches(float(brand.get("logo_height_in", 0.42)))
-    pic = slide.shapes.add_picture(logo_path, Inches(x_in), Inches(top_in), height=h)
-    w_in = prs.slide_width
-    h_in = prs.slide_height
-    if pos == "top_right":
-        pic.left = w_in - pic.width - Inches(x_in)
-        pic.top = Inches(max(0.18, top_in - 0.08))
-    elif pos == "top_left":
-        pic.left = Inches(x_in)
-        pic.top = Inches(max(0.18, top_in - 0.08))
-    elif pos == "bottom_right":
-        pic.left = w_in - pic.width - Inches(x_in)
-        pic.top = h_in - pic.height - Inches(0.18)
-    elif pos == "bottom_left":
-        pic.left = Inches(x_in)
-        pic.top = h_in - pic.height - Inches(0.18)
-
-
-def add_textbox(slide, left_in: float, top_in: float, width_in: float, height_in: float,
-                text: str, font_family: str, font_pt: float, color_hex: str,
-                bold: bool = False, align: str = "left"):
+def _add_textbox(slide, rect: tuple[float, float, float, float], text: str,
+                 font_family: str, font_pt: float, color_hex: str,
+                 bold: bool = False, align: str = "left"):
     _, _, _, PP_ALIGN, Inches, Pt = _require_pptx()
+    l_in, t_in, w_in, h_in = rect
     align_map = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}
-    box = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
+    box = slide.shapes.add_textbox(Inches(l_in), Inches(t_in), Inches(w_in), Inches(h_in))
     tf = box.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
@@ -352,14 +470,15 @@ def add_textbox(slide, left_in: float, top_in: float, width_in: float, height_in
     run.font.name = font_family
     run.font.size = Pt(font_pt)
     run.font.bold = bold
-    run.font.color.rgb = hex_to_rgb(color_hex)
+    run.font.color.rgb = _hex_to_rgb(color_hex)
     return box
 
 
-def add_bullets(slide, left_in: float, top_in: float, width_in: float, height_in: float,
-                bullets: list[str], font_family: str, font_pt: float, color_hex: str) -> None:
+def _add_bullets(slide, rect: tuple[float, float, float, float], bullets: list[str],
+                 font_family: str, font_pt: float, color_hex: str) -> None:
     _, _, _, _, Inches, Pt = _require_pptx()
-    box = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
+    l_in, t_in, w_in, h_in = rect
+    box = slide.shapes.add_textbox(Inches(l_in), Inches(t_in), Inches(w_in), Inches(h_in))
     tf = box.text_frame
     tf.word_wrap = True
     bold_pat = re.compile(r"\*\*(.+?)\*\*")
@@ -371,155 +490,306 @@ def add_bullets(slide, left_in: float, top_in: float, width_in: float, height_in
         prefix_run.text = "• "
         prefix_run.font.name = font_family
         prefix_run.font.size = Pt(font_pt)
-        prefix_run.font.color.rgb = hex_to_rgb(color_hex)
+        prefix_run.font.color.rgb = _hex_to_rgb(color_hex)
         for m in bold_pat.finditer(item):
             if m.start() > cursor:
                 r = p.add_run()
                 r.text = item[cursor:m.start()]
                 r.font.name = font_family
                 r.font.size = Pt(font_pt)
-                r.font.color.rgb = hex_to_rgb(color_hex)
+                r.font.color.rgb = _hex_to_rgb(color_hex)
             rb = p.add_run()
             rb.text = m.group(1)
             rb.font.name = font_family
             rb.font.size = Pt(font_pt)
             rb.font.bold = True
-            rb.font.color.rgb = hex_to_rgb(color_hex)
+            rb.font.color.rgb = _hex_to_rgb(color_hex)
             cursor = m.end()
         if cursor < len(item):
             r = p.add_run()
             r.text = item[cursor:]
             r.font.name = font_family
             r.font.size = Pt(font_pt)
-            r.font.color.rgb = hex_to_rgb(color_hex)
+            r.font.color.rgb = _hex_to_rgb(color_hex)
 
 
-def draw_header(slide, prs, slide_data: dict[str, Any], brand: dict[str, Any]) -> None:
-    palette = brand["palette"]
-    font = brand["font_family"]
-    lay = brand.get("layout") or {}
-    x_in = float(lay.get("x_in", MARGIN_X_IN))
-    top_in = float(lay.get("top_in", HEADER_TOP_IN))
-    w_in = prs.slide_width / 914400.0
-    usable_w = w_in - 2 * x_in
-    has_top_logo = bool(brand.get("logo_path")) and brand.get("logo_position") in {"top_left", "top_right"}
-    logo_offset = 1.2 if has_top_logo else 0.0
-    title_x = x_in + (logo_offset if has_top_logo and brand.get("logo_position") == "top_left" else 0.0)
-    if lay.get("show_header_section", True) and slide_data.get("section"):
-        add_textbox(slide, title_x, top_in, usable_w - logo_offset, 0.3,
-                    slide_data["section"].upper(), font, 10, palette["accent"], bold=True)
-        title_top = top_in + 0.30
-    else:
-        title_top = top_in + 0.06
-    title_pt = float(lay.get("title_pt", 26 if slide_data.get("title_kind") == "hero_phrase" else 22))
-    add_textbox(slide, title_x, title_top, usable_w - logo_offset,
-                0.78, slide_data["title"], font, title_pt, palette["text"], bold=True)
-    draw_logo(slide, prs, brand)
-
-
-def draw_footer(slide, prs, slide_data: dict[str, Any], meta: dict[str, Any],
-                brand: dict[str, Any], total_slides: int) -> None:
-    lay = brand.get("layout") or {}
-    if not lay.get("show_footer", True):
-        return
-    palette = brand["palette"]
-    font = brand["font_family"]
-    x_in = float(lay.get("x_in", MARGIN_X_IN))
-    footer_h = float(lay.get("footer_in", FOOTER_HEIGHT_IN))
-    w_in = prs.slide_width / 914400.0
-    h_in = prs.slide_height / 914400.0
-    top = h_in - footer_h - 0.12
-    left_parts = [p for p in [slide_data.get("source_citation") or brand.get("footer_text"), meta.get("date_stamp")] if p]
-    add_textbox(slide, x_in, top, w_in - 2.4, 0.3,
-                " | ".join(left_parts), font, 9, palette["muted"])
-    if brand.get("show_page_number", True):
-        right_label = f"{slide_data['index']} / {total_slides}"
-        if meta.get("confidential_label"):
-            right_label = f"{meta['confidential_label']}  ·  {right_label}"
-        add_textbox(slide, w_in - 2.4, top, 2.4 - x_in, 0.3,
-                    right_label, font, 9, palette["muted"], align="right")
-
-
-def add_table(slide, left_in: float, top_in: float, width_in: float, height_in: float,
-              table_data: dict[str, Any], brand: dict[str, Any]) -> None:
+def _add_table(slide, rect: tuple[float, float, float, float], table_data: dict[str, Any], brand: dict[str, Any]) -> None:
     _, _, _, _, Inches, Pt = _require_pptx()
     headers = table_data.get("headers") or []
     rows = table_data.get("rows") or []
     if not headers or not rows:
         return
+    l_in, t_in, w_in, h_in = rect
     palette = brand["palette"]
     font = brand["font_family"]
-    shape = slide.shapes.add_table(len(rows) + 1, len(headers),
-                                   Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
-    tbl = shape.table
+    tbl = slide.shapes.add_table(len(rows) + 1, len(headers), Inches(l_in), Inches(t_in), Inches(w_in), Inches(h_in)).table
     for c_idx, h_text in enumerate(headers):
         cell = tbl.cell(0, c_idx)
         cell.fill.solid()
-        cell.fill.fore_color.rgb = hex_to_rgb(palette["accent"])
+        cell.fill.fore_color.rgb = _hex_to_rgb(palette["accent"])
         run = cell.text_frame.paragraphs[0].add_run()
         run.text = str(h_text)
         run.font.name = font
         run.font.size = Pt(11)
         run.font.bold = True
-        run.font.color.rgb = hex_to_rgb("#FFFFFF")
+        run.font.color.rgb = _hex_to_rgb("#FFFFFF")
     for r_idx, row in enumerate(rows, start=1):
         for c_idx, val in enumerate(row):
             cell = tbl.cell(r_idx, c_idx)
             cell.fill.solid()
-            cell.fill.fore_color.rgb = hex_to_rgb("#FFFFFF" if r_idx % 2 == 1 else palette.get("surface", "#F6F4EE"))
+            cell.fill.fore_color.rgb = _hex_to_rgb("#FFFFFF" if r_idx % 2 == 1 else palette.get("surface", "#F6F4EE"))
             run = cell.text_frame.paragraphs[0].add_run()
             run.text = str(val)
             run.font.name = font
             run.font.size = Pt(10.5)
-            run.font.color.rgb = hex_to_rgb(palette["text"])
+            run.font.color.rgb = _hex_to_rgb(palette["text"])
 
 
-def add_bar_chart(slide, left_in: float, top_in: float, width_in: float, height_in: float,
-                  chart_data_dict: dict[str, Any], brand: dict[str, Any]) -> None:
+def _add_bar_chart(slide, rect: tuple[float, float, float, float], chart_dict: dict[str, Any], brand: dict[str, Any]) -> None:
     from pptx.chart.data import CategoryChartData
     from pptx.enum.chart import XL_CHART_TYPE
     _, _, _, _, Inches, _ = _require_pptx()
-    labels = chart_data_dict.get("labels") or []
-    values = chart_data_dict.get("values") or []
+    labels = chart_dict.get("labels") or []
+    values = chart_dict.get("values") or []
     if not labels or not values:
         return
+    l_in, t_in, w_in, h_in = rect
     cd = CategoryChartData()
     cd.categories = labels
-    cd.add_series(chart_data_dict.get("unit", "Value"), values)
+    cd.add_series(chart_dict.get("unit", "Value"), values)
     chart = slide.shapes.add_chart(
-        XL_CHART_TYPE.COLUMN_CLUSTERED,
-        Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in), cd
+        XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(l_in), Inches(t_in), Inches(w_in), Inches(h_in), cd
     ).chart
     chart.has_legend = False
     try:
         series = chart.series[0]
         series.format.fill.solid()
-        series.format.fill.fore_color.rgb = hex_to_rgb(brand["palette"]["accent"])
+        series.format.fill.fore_color.rgb = _hex_to_rgb(brand["palette"]["accent"])
     except Exception:
         pass
 
 
-def add_image_safe(slide, left_in: float, top_in: float, max_w_in: float, max_h_in: float,
-                   img_info: dict[str, Any], brand: dict[str, Any]) -> None:
+def _add_image_safe(slide, rect: tuple[float, float, float, float], img_info: dict[str, Any], brand: dict[str, Any]) -> None:
     _, _, MSO_SHAPE, _, Inches, _ = _require_pptx()
+    l_in, t_in, max_w_in, max_h_in = rect
     path = img_info.get("path", "")
     if path and Path(path).exists():
-        pic = slide.shapes.add_picture(path, Inches(left_in), Inches(top_in))
-        max_w = Inches(max_w_in)
-        max_h = Inches(max_h_in)
+        pic = slide.shapes.add_picture(path, Inches(l_in), Inches(t_in))
+        max_w, max_h = Inches(max_w_in), Inches(max_h_in)
         if pic.width > 0 and pic.height > 0:
             scale = min(max_w / pic.width, max_h / pic.height)
             pic.width = int(pic.width * scale)
             pic.height = int(pic.height * scale)
     else:
-        ph = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left_in), Inches(top_in),
-                                    Inches(max_w_in), Inches(max_h_in))
+        ph = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(l_in), Inches(t_in), Inches(max_w_in), Inches(max_h_in))
         ph.fill.solid()
-        ph.fill.fore_color.rgb = hex_to_rgb(brand["palette"].get("surface", "#F6F4EE"))
-        ph.line.color.rgb = hex_to_rgb(brand["palette"].get("border", "#DDD8CC"))
-        add_textbox(slide, left_in + 0.15, top_in + max_h_in / 2 - 0.2, max_w_in - 0.3, 0.4,
-                    f"[Missing image: {img_info.get('caption') or path or 'N/A'}]",
-                    brand["font_family"], 10, brand["palette"]["muted"], align="center")
+        ph.fill.fore_color.rgb = _hex_to_rgb(brand["palette"].get("surface", "#F6F4EE"))
+        ph.line.color.rgb = _hex_to_rgb(brand["palette"].get("border", "#DDD8CC"))
+        _add_textbox(slide, (l_in + 0.15, t_in + max_h_in / 2 - 0.2, max_w_in - 0.3, 0.4),
+                     f"[Missing image: {img_info.get('caption') or path or 'N/A'}]",
+                     brand["font_family"], 10, brand["palette"]["muted"], align="center")
+
+
+def _draw_chrome(slide, prs, slide_data: dict[str, Any], meta: dict[str, Any],
+                 brand: dict[str, Any], total_slides: int, is_cover_or_closing: bool) -> None:
+    _, _, MSO_SHAPE, _, Inches, _ = _require_pptx()
+    palette = brand["palette"]
+    font = brand["font_family"]
+    lay = brand["layout"]
+    w_in = prs.slide_width / 914400.0
+    h_in = prs.slide_height / 914400.0
+    x_in = float(lay["x_in"])
+    top_in = float(lay["top_in"])
+
+    # Flat background + thin accent bar
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = _hex_to_rgb(palette["background"])
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, Inches(0.06))
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = _hex_to_rgb(palette["accent"])
+    bar.line.fill.background()
+
+    # Logo
+    logo_path = brand.get("logo_path")
+    pos = brand.get("logo_position", "top_right")
+    if pos != "hidden" and logo_path and Path(logo_path).exists():
+        pic = slide.shapes.add_picture(logo_path, Inches(x_in), Inches(top_in), height=Inches(brand["logo_height_in"]))
+        if pos == "top_right":
+            pic.left = prs.slide_width - pic.width - Inches(x_in)
+            pic.top = Inches(max(0.18, top_in - 0.08))
+        elif pos == "top_left":
+            pic.left = Inches(x_in)
+            pic.top = Inches(max(0.18, top_in - 0.08))
+        elif pos == "bottom_right":
+            pic.left = prs.slide_width - pic.width - Inches(x_in)
+            pic.top = prs.slide_height - pic.height - Inches(0.18)
+        elif pos == "bottom_left":
+            pic.left = Inches(x_in)
+            pic.top = prs.slide_height - pic.height - Inches(0.18)
+
+    if is_cover_or_closing:
+        return
+
+    usable_w = w_in - 2 * x_in
+    has_top_logo = bool(logo_path) and pos in {"top_left", "top_right"}
+    logo_offset = 1.2 if has_top_logo else 0.0
+    title_x = x_in + (logo_offset if has_top_logo and pos == "top_left" else 0.0)
+    if lay["show_header_section"] and slide_data.get("section"):
+        _add_textbox(slide, (title_x, top_in, usable_w - logo_offset, 0.3),
+                     slide_data["section"].upper(), font, 10, palette["accent"], bold=True)
+        title_top = top_in + 0.30
+    else:
+        title_top = top_in + 0.06
+    _add_textbox(slide, (title_x, title_top, usable_w - logo_offset, 0.78),
+                 slide_data["title"], font, float(lay["title_pt"]), palette["text"], bold=True)
+
+    if lay["show_footer"]:
+        footer_top = h_in - float(lay["footer_in"]) - 0.12
+        left_parts = [p for p in [slide_data.get("source_citation") or brand["footer_text"], meta.get("date_stamp")] if p]
+        _add_textbox(slide, (x_in, footer_top, w_in - 2.4, 0.3),
+                     " | ".join(left_parts), font, 9, palette["muted"])
+        if brand.get("show_page_number", True):
+            right_label = f"{slide_data['index']} / {total_slides}"
+            if meta.get("confidential_label"):
+                right_label = f"{meta['confidential_label']}  ·  {right_label}"
+            _add_textbox(slide, (w_in - 2.4, footer_top, 2.4 - x_in, 0.3),
+                         right_label, font, 9, palette["muted"], align="right")
+
+
+def _render_item_in_rect(slide, key: str, rect: tuple[float, float, float, float],
+                         sl: dict[str, Any], meta: dict[str, Any], brand: dict[str, Any],
+                         is_cover: bool) -> bool:
+    palette = brand["palette"]
+    font = brand["font_family"]
+    body_pt = float(brand["layout"]["body_pt"])
+    title_pt = float(brand["layout"]["title_pt"])
+
+    if key == "title":
+        _add_textbox(slide, rect, sl["title"], font, max(title_pt, 32) if is_cover else title_pt, palette["text"], bold=True)
+        return True
+    if key == "subtitle":
+        sub = sl.get("subtitle") or (meta.get("subtitle") if is_cover else "")
+        if not sub:
+            return False
+        _add_textbox(slide, rect, sub, font, 18 if is_cover else body_pt, palette["muted"])
+        return True
+    if key == "meta":
+        info = " · ".join(p for p in [meta.get("presenter"), meta.get("organization"), meta.get("date_stamp")] if p)
+        if not info:
+            return False
+        _add_textbox(slide, rect, info, font, 13, palette["accent"])
+        return True
+    if key == "hero_metric" and sl.get("hero_metric"):
+        hm = sl["hero_metric"]
+        l_in, t_in, w_in, h_in = rect
+        _add_textbox(slide, (l_in, t_in, w_in, h_in * 0.65), str(hm.get("value", "")), font, 44, palette["accent"], bold=True)
+        _add_textbox(slide, (l_in, t_in + h_in * 0.65, w_in, h_in * 0.35), str(hm.get("label", "")), font, 13, palette["muted"])
+        return True
+    if key == "bullets" and sl.get("bullets"):
+        _add_bullets(slide, rect, sl["bullets"], font, body_pt, palette["text"])
+        return True
+    if key == "table" and sl.get("table"):
+        _add_table(slide, rect, sl["table"], brand)
+        return True
+    if key == "chart" and sl.get("chart"):
+        _add_bar_chart(slide, rect, sl["chart"], brand)
+        return True
+    if key == "math_png_path" and sl.get("math_png_path"):
+        _add_image_safe(slide, rect, {"path": sl["math_png_path"], "caption": "Equation"}, brand)
+        return True
+    if key == "images" and sl.get("images"):
+        _add_image_safe(slide, rect, sl["images"][0], brand)
+        return True
+    if key == "callout" and sl.get("callout"):
+        _, _, MSO_SHAPE, _, Inches, _ = _require_pptx()
+        l_in, t_in, w_in, h_in = rect
+        box = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(l_in), Inches(t_in), Inches(w_in), Inches(h_in))
+        box.fill.solid()
+        box.fill.fore_color.rgb = _hex_to_rgb(palette.get("surface", "#F6F4EE"))
+        box.line.color.rgb = _hex_to_rgb(palette["accent"])
+        _add_textbox(slide, (l_in + 0.16, t_in + 0.10, w_in - 0.32, h_in - 0.20),
+                     sl["callout"], font, max(11, body_pt - 2), palette["text"], bold=True)
+        return True
+    if key == "code_block" and sl.get("code_block"):
+        _add_textbox(slide, rect, sl["code_block"], "Consolas", max(10, body_pt - 3), palette["text"])
+        return True
+    if key == "quote" and sl.get("quote"):
+        q = sl["quote"]
+        txt = f"“{q.get('text', '')}”" + (f"\n— {q['author']}" if q.get("author") else "")
+        _add_textbox(slide, rect, txt, font, max(18, body_pt + 2), palette["text"], bold=True)
+        return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# 3. Public declarative renderer + FIX utilities + CLI
+# ---------------------------------------------------------------------------
+
+def new_presentation(spec: dict[str, Any]):
+    Presentation, _, _, _, Inches, _ = _require_pptx()
+    tpl = spec["brand"].get("template_pptx")
+    if tpl and Path(tpl).exists():
+        return Presentation(tpl)
+    prs = Presentation()
+    w_in, h_in = ASPECT_RATIOS[spec["aspect_ratio"]]
+    prs.slide_width = Inches(w_in)
+    prs.slide_height = Inches(h_in)
+    return prs
+
+
+def render_deck(
+    prs,
+    spec: dict[str, Any],
+    style: dict[str, Any],
+    plan_fn: Callable[[dict[str, Any], dict[str, Any]], ZonePlan] | None = None,
+) -> list[str]:
+    """Render every slide using declarative ZonePlans; returns overflow/unrendered warnings."""
+    brand = spec["brand"]
+    meta = spec["meta"]
+    w_in = prs.slide_width / 914400.0
+    h_in = prs.slide_height / 914400.0
+    total = len(spec["slides"])
+    planner = plan_fn or default_build_plan
+    warnings: list[str] = []
+
+    for sl in spec["slides"]:
+        layout_obj = prs.slide_layouts[6] if len(prs.slide_layouts) > 6 else prs.slide_layouts[0]
+        slide = prs.slides.add_slide(layout_obj)
+        plan = planner(sl, style)
+        if plan.template not in ZONE_TEMPLATES:
+            warnings.append(f"slide {sl['index']}: unknown template '{plan.template}' -> fallback 'single'")
+            plan = ZonePlan(template="single", slots=plan.slots)
+
+        is_cover_or_closing = plan.template in {"cover", "closing"}
+        _draw_chrome(slide, prs, sl, meta, brand, total, is_cover_or_closing)
+
+        rendered_keys: set[str] = set()
+        body_pt = float((brand.get("layout") or {}).get("body_pt", 16))
+        lang = spec["language"]
+        for zone_name, keys in plan.normalized_slots().items():
+            active_keys = [k for k in keys if (k in {"title", "subtitle", "meta"} or bool(sl.get(k)))]
+            if not active_keys:
+                continue
+            z_left, z_top, z_w, z_h = resolve_zone_rect(w_in, h_in, brand, plan.template, zone_name)
+            slice_h = max(0.35, (z_h - ZONE_STACK_GAP_IN * (len(active_keys) - 1)) / len(active_keys))
+            for i, key in enumerate(active_keys):
+                item_rect = (z_left, z_top + i * (slice_h + ZONE_STACK_GAP_IN), z_w, slice_h)
+                if key == "bullets" and sl.get("bullets") and estimate_text_overflow("\n".join(sl["bullets"]), item_rect[2], item_rect[3], body_pt, lang):
+                    warnings.append(f"slide {sl['index']} zone '{zone_name}': bullets may overflow at {body_pt:.0f}pt")
+                elif key == "callout" and sl.get("callout") and estimate_text_overflow(sl["callout"], item_rect[2], item_rect[3], max(11, body_pt - 2), lang):
+                    warnings.append(f"slide {sl['index']} zone '{zone_name}': callout may overflow")
+                if _render_item_in_rect(slide, key, item_rect, sl, meta, brand, plan.template == "cover"):
+                    rendered_keys.add(key)
+
+        missing = find_unrendered_keys(sl, rendered_keys)
+        if missing:
+            warnings.append(f"slide {sl['index']}: unrendered content: {missing}")
+
+        if sl.get("speaker_notes"):
+            slide.notes_slide.notes_text_frame.text = sl["speaker_notes"]
+
+    return warnings
 
 
 def extract_slide_text(pptx_path: str | Path) -> list[dict[str, Any]]:
@@ -528,19 +798,9 @@ def extract_slide_text(pptx_path: str | Path) -> list[dict[str, Any]]:
     prs = Presentation(str(pptx_path))
     slides_out: list[dict[str, Any]] = []
     for idx, slide in enumerate(prs.slides, start=1):
-        texts: list[str] = []
-        tables: list[list[list[str]]] = []
-        for shape in slide.shapes:
-            if shape.has_text_frame:
-                t = shape.text_frame.text.strip()
-                if t:
-                    texts.append(t)
-            if shape.has_table:
-                tbl_rows = [[c.text.strip() for c in r.cells] for r in shape.table.rows]
-                tables.append(tbl_rows)
-        notes = ""
-        if slide.has_notes_slide:
-            notes = slide.notes_slide.notes_text_frame.text.strip()
+        texts = [sh.text_frame.text.strip() for sh in slide.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
+        tables = [[[c.text.strip() for c in r.cells] for r in sh.table.rows] for sh in slide.shapes if sh.has_table]
+        notes = slide.notes_slide.notes_text_frame.text.strip() if slide.has_notes_slide else ""
         slides_out.append({"index": idx, "texts": texts, "tables": tables, "speaker_notes": notes})
     return slides_out
 
@@ -553,82 +813,21 @@ def replace_run_text_preserve_style(shape, old_text: str, new_text: str) -> int:
     for paragraph in shape.text_frame.paragraphs:
         for run in paragraph.runs:
             if old_text in run.text:
-                count = run.text.count(old_text)
+                replaced += run.text.count(old_text)
                 run.text = run.text.replace(old_text, new_text)
-                replaced += count
     return replaced
 
 
-def set_notes(slide, notes_text: str) -> None:
-    if notes_text:
-        tf = slide.notes_slide.notes_text_frame
-        tf.text = notes_text
-
-
-# ---------------------------------------------------------------------------
-# 3. Built-in default renderer (used when custom layout is not yet written)
-# ---------------------------------------------------------------------------
-
-def render_default_slides(prs, spec: dict[str, Any]) -> None:
-    brand = spec["brand"]
-    meta = spec["meta"]
-    palette = brand["palette"]
-    font = brand["font_family"]
-    lay = brand.get("layout") or {}
-    x_in = float(lay.get("x_in", MARGIN_X_IN))
-    w_in = prs.slide_width / 914400.0
-    usable_w = w_in - 2 * x_in
-    total = len(spec["slides"])
-
-    for sl in spec["slides"]:
-        slide = add_blank_slide(prs)
-        set_slide_background(slide, palette["background"])
-        add_accent_bar(slide, prs, palette["accent"])
-
-        if sl["layout"] == "cover":
-            draw_logo(slide, prs, brand)
-            add_textbox(slide, x_in, 2.2, usable_w, 1.3,
-                        sl["title"], font, 36, palette["text"], bold=True)
-            sub = sl.get("subtitle") or meta.get("subtitle")
-            if sub:
-                add_textbox(slide, x_in, 3.6, usable_w, 0.6,
-                            sub, font, 18, palette["muted"])
-            info = " · ".join(p for p in [meta.get("presenter"), meta.get("organization"), meta.get("date_stamp")] if p)
-            if info:
-                add_textbox(slide, x_in, 4.7, usable_w, 0.4, info, font, 13, palette["accent"])
-            set_notes(slide, sl.get("speaker_notes", ""))
-            continue
-
-        draw_header(slide, prs, sl, brand)
-        body_top = 1.65
-        body_pt = float(lay.get("body_pt", max(14, min(20, brand["min_font_pt"]))))
-
-        if sl.get("table"):
-            add_table(slide, x_in, body_top, usable_w, 3.8, sl["table"], brand)
-        elif sl.get("chart") and sl.get("hero_metric"):
-            hm = sl["hero_metric"]
-            add_textbox(slide, x_in, body_top + 0.4, 4.2, 1.0,
-                        str(hm.get("value", "")), font, 48, palette["accent"], bold=True)
-            add_textbox(slide, x_in, body_top + 1.45, 4.2, 0.5,
-                        str(hm.get("label", "")), font, 14, palette["muted"])
-            if sl.get("bullets"):
-                add_bullets(slide, x_in, body_top + 2.15, 4.5, 2.4, sl["bullets"], font, 14, palette["text"])
-            add_bar_chart(slide, x_in + 5.0, body_top, usable_w - 5.0, 4.2, sl["chart"], brand)
-        elif sl.get("chart"):
-            add_bar_chart(slide, x_in, body_top, usable_w, 4.4, sl["chart"], brand)
-        elif sl.get("math_png_path") and Path(sl["math_png_path"]).exists():
-            add_image_safe(slide, x_in, body_top + 0.5, usable_w * 0.46, 2.2,
-                           {"path": sl["math_png_path"], "caption": "Equation"}, brand)
-            add_bullets(slide, x_in + usable_w * 0.52, body_top + 0.2,
-                        usable_w * 0.48, 4.0, sl["bullets"], font, body_pt, palette["text"])
-        elif sl.get("bullets"):
-            add_bullets(slide, x_in, body_top, usable_w, 4.5, sl["bullets"], font, body_pt, palette["text"])
-
-        if sl.get("images") and not sl.get("math_png_path"):
-            add_image_safe(slide, x_in, body_top + 3.2, 3.6, 1.7, sl["images"][0], brand)
-
-        draw_footer(slide, prs, sl, meta, brand, total)
-        set_notes(slide, sl.get("speaker_notes", ""))
+def _load_layout_module(style_id: str):
+    module_name = style_id.replace("-", "_")
+    layout_file = LAYOUTS_DIR / f"{module_name}.py"
+    if not layout_file.exists():
+        return None, module_name
+    mod_spec = importlib.util.spec_from_file_location(f"slide_layout_{module_name}", layout_file)
+    mod = importlib.util.module_from_spec(mod_spec)
+    assert mod_spec and mod_spec.loader
+    mod_spec.loader.exec_module(mod)
+    return mod, module_name
 
 
 def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: bool = False) -> dict[str, Any]:
@@ -637,28 +836,37 @@ def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: b
     warnings = style_warns + spec_warns
     target_out = Path(out_path or spec["output_path"])
 
+    mod, module_name = _load_layout_module(spec["style_id"])
+    plan_fn = getattr(mod, "build_plan", None) if mod else None
+
     if dry_run:
-        return {"status": "DRY_RUN", "output_path": str(target_out), "warnings": warnings, "resolved_spec": spec}
+        zone_plans, plan_warns = plan_slide_zones(spec, style, plan_fn=plan_fn)
+        return {
+            "status": "DRY_RUN",
+            "output_path": str(target_out),
+            "layout_module": module_name if mod else "default",
+            "warnings": warnings + plan_warns,
+            "zone_plans": zone_plans,
+            "resolved_spec": spec,
+        }
 
     prs = new_presentation(spec)
-    module_name = spec["style_id"].replace("-", "_")
-    layout_file = LAYOUTS_DIR / f"{module_name}.py"
     used_layout = "default"
-
-    if layout_file.exists():
+    if mod is not None and plan_fn is not None:
+        warnings.extend(render_deck(prs, spec, style, plan_fn=plan_fn))
+        used_layout = module_name
+    elif mod is not None and hasattr(mod, "render"):
         try:
-            mod_spec = importlib.util.spec_from_file_location(f"slide_layout_{module_name}", layout_file)
-            mod = importlib.util.module_from_spec(mod_spec)
-            assert mod_spec and mod_spec.loader
-            mod_spec.loader.exec_module(mod)
-            mod.render(prs, spec, style)
+            extra = mod.render(prs, spec, style)
+            if isinstance(extra, list):
+                warnings.extend(extra)
             used_layout = module_name
         except NotImplementedError:
-            warnings.append(f"layout '{module_name}' not implemented yet -> used built-in default renderer")
-            render_default_slides(prs, spec)
+            warnings.append(f"layout '{module_name}' not implemented yet -> used default ZonePlan renderer")
+            warnings.extend(render_deck(prs, spec, style))
     else:
-        warnings.append(f"layout file '{layout_file.name}' missing -> used built-in default renderer")
-        render_default_slides(prs, spec)
+        warnings.append(f"layout file '{module_name}.py' missing -> used default ZonePlan renderer")
+        warnings.extend(render_deck(prs, spec, style))
 
     target_out.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(target_out))
@@ -666,10 +874,10 @@ def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: b
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build editable PPTX from slide_spec.json with safe defaults.")
+    parser = argparse.ArgumentParser(description="Build editable PPTX via declarative ZonePlans.")
     parser.add_argument("--spec", required=True, help="Path to slide_spec JSON file.")
     parser.add_argument("--out", default="", help="Output .pptx path (overrides spec.output_path).")
-    parser.add_argument("--dry-run", action="store_true", help="Resolve defaults & print warnings without writing PPTX.")
+    parser.add_argument("--dry-run", action="store_true", help="Resolve defaults, zone plans & warnings without writing PPTX.")
     args = parser.parse_args()
 
     raw_spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
