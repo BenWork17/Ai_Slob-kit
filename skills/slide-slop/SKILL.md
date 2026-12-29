@@ -10,6 +10,8 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 ## Load Scope (Progressive Disclosure)
 - **Chỉ đọc khi chạy:** `.anti-slop/routing_plan.json`, `skills/slide-slop/references/base_rules.yaml`, `contracts/global_anti_slop.yaml`, **đúng 1 file** `skills/slide-slop/styles/<style_id>.yaml` được chọn, và layout/adapter tương ứng (`skills/slide-slop/layouts/<layout>.py`, `skills/slide-slop/scripts/*.py`).
 - **Đọc khi input độ phức tạp cao / yêu cầu vẽ biểu đồ-sơ đồ / chạy `diagram_planner.py` hoặc `mermaid_adapter.py`:** `skills/slide-slop/references/diagram_chart_rules.yaml` và `skills/slide-slop/references/diagram_kits_customization.md`.
+- **Đọc khi chuyển PDF slide sang HTML:** `skills/slide-slop/references/pdf_to_html_rules.md`. Dùng nhánh PDF bên dưới, không dùng trình FIX `.pptx` hay tự tạo lại sơ đồ từ ảnh PDF.
+- **Đọc khi xuất `html` / `both`:** `skills/slide-slop/references/html_preview_rules.md` để chọn visual, chia vùng 16:9 và kiểm tra anti-slop trước khi render.
 - **Đọc khi xuất số liệu, biểu đồ, bảng, trích dẫn hoặc chạy `check_anti_fabrication.py`:** `skills/slide-slop/references/anti_fabrication_rules.yaml`.
 - **Đọc khi phát hiện điểm chưa rõ / có câu hỏi trong `clarifications.json`:** `skills/slide-slop/references/clarification_protocol.md`.
 - **Chỉ đọc khi có yêu cầu brand/logo:** `skills/slide-slop/brands/<company>.yaml` hoặc `brand_kit_path` trong request/`slide_spec.json` (kèm `brand` block).
@@ -31,6 +33,11 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 - `requested_visual` / `want_chart`: tùy chọn khi người dùng yêu cầu rõ loại hình (vd `horizontal_bar`, `vertical_bar`, `timeline`, `pipeline`, `funnel`, `matrix_2x2`, `flywheel`, `pillars`, `table`).
 - `brand` / `brand_kit_path`: tùy chọn (mở khóa `brands/<company>.yaml` cho slide doanh nghiệp có logo).
 - `surface_mode`: tùy chọn `light` | `dark` | `mixed` | `auto` (khi set up brand/deck mới mà thiếu → **hỏi người dùng chọn nền sáng hay nền tối trước khi render**; giá trị `ask` trong template nghĩa là chưa hỏi).
+
+## Workflow PDF → HTML
+1. Nhận PDF cục bộ; ưu tiên ghép với `slide_spec.json` gốc nếu có. Chạy `python skills/slide-slop/html/pdf_to_html.py --pdf <file.pdf>` và thêm `--style <style-id>` khi người dùng đã chỉ định, hoặc `--hint` / `--audience` khi có brief.
+2. Converter gọi router. Khi `DISAMBIGUATE` hoặc `NEEDS_INPUT`, dùng danh sách trong báo cáo để hỏi; không tự chọn fallback. Chỉ nạp style pack được router chọn và tôn trọng luật của chủ pack đó.
+3. Đọc `.anti-slop/pdf-html/report.json` trước khi bàn giao. `structured_html` dùng luật HTML đã ánh xạ từ style pack; `source_page` giữ hình trang PDF khi cấu trúc hoặc nội dung chưa đủ căn cứ. Không dùng lại template gallery làm thiết kế slide đầu ra.
 
 ## Workflow `GUARD`
 1. **Complexity & Diagram Gate (input độ phức tạp cao — kit chính Mermaid IR):**

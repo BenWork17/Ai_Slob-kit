@@ -24,6 +24,7 @@ for _p in (str(SCRIPTS_DIR), str(LAYOUTS_DIR)):
 
 import pptx_adapter as pa  # noqa: E402
 import brand_logo_engine as ble  # noqa: E402
+from html_charts import render_chart  # noqa: E402
 
 TEMPLATE_PATH = Path(__file__).resolve().parents[1] / "templates" / "preview_base.html"
 
@@ -337,55 +338,28 @@ def _render_diagram_html(
             return ""
         pal = _html_flow_palette(style or {}, brand_ctx, is_dark)
         return _render_flowchart_html(sl, pal, uid=int(sl.get("index") or 0))
-    if layout in {"diagram_horizontal_bar", "diagram_vertical_bar"}:
-        chart = sl.get("chart") or {}
-        labels = list(chart.get("labels") or [])
-        values = list(chart.get("values") or [])
-        if not labels or not values:
-            return ""
-        disp = list(chart.get("display_values") or [str(v) for v in values])
-        unit = str(chart.get("unit") or sl.get("unit") or "")
-        try:
-            mx = max([float(v) for v in values] or [1.0]) or 1.0
-        except Exception:
-            mx = 1.0
-        if layout == "diagram_horizontal_bar":
-            rows = []
-            for lb, val, dv in zip(labels, values, disp):
-                try:
-                    pct = max(2.0, min(100.0, float(val) * 100.0 / mx))
-                except Exception:
-                    pct = 10.0
-                rows.append(
-                    f'<div class="hbar-row"><div class="hbar-label">{_esc(lb)}</div>'
-                    f'<div class="hbar-track"><div class="hbar-fill" style="width:{pct:.1f}%;"></div></div>'
-                    f'<div class="hbar-val">{_esc(dv)}</div></div>'
-                )
-            chart_html = f'<div class="hbar-wrap">{"".join(rows)}<div class="diagram-unit">Đơn vị: {_esc(unit)}</div></div>'
-            metrics = list(sl.get("metrics") or [])[:4]
-            if metrics:
-                m_html = []
-                for m in metrics:
-                    m_html.append(
-                        f'<div class="kpi-mini"><div class="val">{_esc(m.get("value"))}</div>'
-                        f'<div class="lbl">{_esc(m.get("label"))}</div>'
-                        + (f'<div class="dlt">{_esc(m.get("delta"))}</div>' if m.get("delta") else "")
-                        + "</div>"
-                    )
-                return f'<div class="diagram-split"><div>{chart_html}</div><div class="kpi-mini-grid">{"".join(m_html)}</div></div>'
-            return chart_html
-        bars = []
-        for lb, val, dv in zip(labels, values, disp):
-            try:
-                h_pct = max(6.0, min(100.0, float(val) * 100.0 / mx))
-            except Exception:
-                h_pct = 20.0
-            bars.append(
-                f'<div class="bar-col"><div class="bar-val">{_esc(dv)}</div>'
-                f'<div class="bar-fill" style="height:{h_pct:.1f}%;"></div>'
-                f'<div class="bar-lbl">{_esc(lb)}</div></div>'
+    chart_kinds = {
+        "diagram_horizontal_bar": "horizontal",
+        "diagram_vertical_bar": "vertical",
+        "diagram_line_chart": "line",
+        "diagram_donut_chart": "donut",
+    }
+    if layout in chart_kinds:
+        chart = sl.get("chart")
+        if isinstance(chart, dict) and not chart.get("unit") and sl.get("unit"):
+            chart = {**chart, "unit": sl["unit"]}
+        chart_html = render_chart(chart, chart_kinds[layout])
+        metrics = list(sl.get("metrics") or [])
+        if layout == "diagram_horizontal_bar" and 0 < len(metrics) <= 4 and chart_html.startswith("<figure"):
+            summary = "".join(
+                f'<div class="kpi-mini"><div class="val">{_esc(m.get("value", ""))}</div>'
+                f'<div class="lbl">{_esc(m.get("label"))}</div>'
+                + (f'<div class="dlt">{_esc(m["delta"])}</div>' if m.get("delta") else "")
+                + "</div>"
+                for m in metrics
             )
-        return f'<div class="chart-bars" style="height:50%;">{"".join(bars)}</div><div class="diagram-unit">Đơn vị: {_esc(unit)}</div>'
+            return f'<div class="diagram-split">{chart_html}<div class="kpi-mini-grid">{summary}</div></div>'
+        return chart_html
 
     if layout == "diagram_timeline":
         ms = [m for m in (sl.get("milestones") or [])[:6] if isinstance(m, dict)]
@@ -669,22 +643,12 @@ def _render_slide_inner(
         )
         body_parts.append(f'<div class="table-wrap"><table class="ppt-table"><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>')
 
-    if not layout.startswith("diagram_") and sl.get("chart") and sl["chart"].get("labels") and sl["chart"].get("values"):
-        labels = sl["chart"]["labels"]
-        values = sl["chart"]["values"]
-        mx = max([float(v) for v in values if isinstance(v, (int, float))] or [1.0]) or 1.0
-        bars = []
-        for lbl, val in zip(labels, values):
-            try:
-                h_pct = max(8.0, min(100.0, float(val) * 100.0 / mx))
-            except Exception:
-                h_pct = 20.0
-            bars.append(
-                f'<div class="bar-col"><div class="bar-val">{_esc(val)}</div>'
-                f'<div class="bar-fill" style="height:{h_pct:.1f}%;"></div>'
-                f'<div class="bar-lbl">{_esc(lbl)}</div></div>'
-            )
-        body_parts.append(f'<div class="chart-bars">{"".join(bars)}</div>')
+    if not layout.startswith("diagram_") and sl.get("chart") is not None:
+        chart = sl["chart"]
+        kind = chart.get("type", "vertical") if isinstance(chart, dict) else "vertical"
+        if not isinstance(kind, str):
+            kind = "unsupported"
+        body_parts.append(render_chart(chart, kind))
 
     if sl.get("callout") and layout not in {"corp_market_funnel"}:
         body_parts.append(f'<div class="callout-line">{_esc(sl["callout"])}</div>')

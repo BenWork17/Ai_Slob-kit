@@ -7,6 +7,12 @@ output/
 demo_backup/
 *.bak
 
+# Local notes, drafts, and archived working files
+/Agen/
+
+# Frontend dependencies
+node_modules/
+
 # Python
 __pycache__/
 *.py[cod]

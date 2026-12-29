@@ -23,8 +23,8 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    background: #0f1115;
-    color: var(--fg);
+    background: #f6f7f9;
+    color: #18212d;
     font-family: var(--font-family);
     -webkit-font-smoothing: antialiased;
   }
@@ -32,15 +32,15 @@
     position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; justify-content: space-between;
     gap: 12px; padding: 10px 18px;
-    background: #111827; color: #f8fafc; border-bottom: 1px solid #263244;
+    background: #fff; color: #18212d; border-bottom: 1px solid #dce2eb;
     font-size: 13px;
   }
   .toolbar .meta { opacity: 0.85; }
   .toolbar button {
-    background: #1f2937; color: #f8fafc; border: 1px solid #374151;
+    background: #fff; color: #18212d; border: 1px solid #c9d1dc;
     border-radius: 4px; padding: 5px 10px; cursor: pointer; font-size: 13px;
   }
-  .toolbar button:hover { background: #374151; }
+  .toolbar button:hover { background: #eef2f7; }
   .deck {
     display: flex; flex-direction: column; align-items: center;
     gap: 24px; padding: 24px 16px 48px;
@@ -50,11 +50,33 @@
     aspect-ratio: 16 / 9;
     position: relative;
     overflow: hidden;
-    border: 1px solid #263244;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    border: 1px solid #dce2eb;
     background: var(--bg);
     color: var(--fg);
   }
+  .native-chart-wrap { min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .25em; }
+  .native-chart-wrap figcaption { align-self: flex-start; font-size: clamp(11px, 1.35vw, 17px); color: inherit; }
+  .native-chart { max-width: 100%; min-height: 0; width: 100%; }
+  .native-chart text { fill: currentColor; font-family: inherit; font-size: 15px; }
+  .native-chart .chart-value { font-weight: 700; }
+  .native-chart .chart-axis { font-size: 13px; }
+  .native-chart .chart-grid { stroke: currentColor; opacity: .23; }
+  .native-chart .chart-zero { stroke: currentColor; opacity: .62; }
+  .native-chart .chart-mark { fill: var(--accent); }
+  .native-chart .chart-line { stroke: var(--accent); stroke-width: 4; }
+  .native-chart .chart-ring-track { stroke: var(--border); }
+  .native-chart .chart-total { font-size: 40px; font-weight: 750; }
+  .chart-donut { --cat0: #246c63; --cat1: #5c50a3; --cat2: #216797; --cat3: #936013; --cat4: #9c3968; }
+  .chart-donut .chart-cat-0 { color: var(--cat0); }
+  .chart-donut .chart-cat-1 { color: var(--cat1); }
+  .chart-donut .chart-cat-2 { color: var(--cat2); }
+  .chart-donut .chart-cat-3 { color: var(--cat3); }
+  .chart-donut .chart-cat-4 { color: var(--cat4); }
+  .chart-donut .chart-arc { stroke: currentColor; }
+  .native-chart.chart-donut .chart-mark, .theme-dark .native-chart.chart-donut .chart-mark { fill: currentColor; }
+  .theme-dark .native-chart .chart-mark { fill: var(--accent-dark); }
+  .theme-dark .native-chart .chart-line { stroke: var(--accent-dark); }
+  .chart-warning { border-inline-start: 3px solid currentColor; padding-inline-start: .8em; font-size: clamp(13px, 1.5vw, 20px); }
   .slide-wrap.theme-dark {
     background: var(--bg-dark);
     color: var(--fg-dark);
