@@ -1,6 +1,6 @@
 # S1-06 · Đặc tả I/O preview HTML
 
-Preview HTML dùng cùng `slide_spec.json` với PPTX. Sprint 1 nghiệm thu bốn style `jp-corporate`, `academic-defense`, `western-keynote` và `standard-clean`. Mỗi lần render nhận spec của một deck và xuất một HTML 16:9 tự chứa cùng file lời dẫn Markdown. [Schema](../../../schemas/slide_spec.schema.json) · [Wireframe tương tác](../templates/preview_wireframe.html)
+Preview HTML dùng cùng `slide_spec.json` với PPTX. Sprint 1 nghiệm thu bốn style `jp-corporate`, `academic-defense`, `western-keynote` và `standard-clean`. Mỗi lần render nhận spec của một deck và xuất một HTML 16:9 tự chứa cùng file lời dẫn Markdown. [Schema](../../../schemas/slide_spec.schema.json) · [Wireframe tương tác](../html/templates/preview_wireframe.html)
 
 ## Đầu vào
 
@@ -38,7 +38,7 @@ Mẫu dùng chung cho cả bốn style. Thay `style_id` để chạy style khác
 
 ```powershell
 # Chạy từ repo root sau khi lưu mẫu vào .anti-slop/slide_spec.json
-python skills/slide-slop/scripts/html_adapter.py `
+python skills/slide-slop/html/html_adapter.py `
   --spec .anti-slop/slide_spec.json `
   --out-html .anti-slop/preview.html `
   --out-notes .anti-slop/speaker_notes.md

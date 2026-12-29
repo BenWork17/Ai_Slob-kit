@@ -1,7 +1,7 @@
-"""Secondary HTML preview + speaker_notes.md adapter (Owner: M4 · Tickets S1-15 / S1-17).
+"""Secondary HTML preview + speaker_notes.md adapter (Owner: Nguyễn Văn Chương).
 
 Renders a single self-contained offline 16:9 HTML file + clean speaker_notes.md
-from slide_spec.json for ALL 5 styles and the corporate branded profile.
+from slide_spec.json for active styles and the corporate branded profile.
 Zero external CDN, zero CSS gradients, base64-embedded logos when brand is active.
 """
 
@@ -15,10 +15,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]
-SCRIPTS_DIR = Path(__file__).resolve().parent
-LAYOUTS_DIR = Path(__file__).resolve().parents[1] / "layouts"
-for _p in (str(SCRIPTS_DIR), str(LAYOUTS_DIR)):
+HTML_DIR = Path(__file__).resolve().parent
+SKILL_DIR = HTML_DIR.parent
+ROOT = SKILL_DIR.parents[1]
+SCRIPTS_DIR = SKILL_DIR / "scripts"
+LAYOUTS_DIR = SKILL_DIR / "layouts"
+for _p in (str(HTML_DIR), str(SCRIPTS_DIR), str(LAYOUTS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -26,7 +28,7 @@ import pptx_adapter as pa  # noqa: E402
 import brand_logo_engine as ble  # noqa: E402
 from html_charts import render_chart  # noqa: E402
 
-TEMPLATE_PATH = Path(__file__).resolve().parents[1] / "templates" / "preview_base.html"
+TEMPLATE_PATH = HTML_DIR / "templates" / "preview_base.html"
 
 
 def _esc(val: Any) -> str:

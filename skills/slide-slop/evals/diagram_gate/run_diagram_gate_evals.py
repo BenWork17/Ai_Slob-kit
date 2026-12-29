@@ -27,9 +27,10 @@ from typing import Any
 from pptx import Presentation
 
 ROOT = Path(__file__).resolve().parents[4]
+HTML_DIR = ROOT / "skills" / "slide-slop" / "html"
 SCRIPTS_DIR = ROOT / "skills" / "slide-slop" / "scripts"
 LAYOUTS_DIR = ROOT / "skills" / "slide-slop" / "layouts"
-for _p in (str(ROOT), str(SCRIPTS_DIR), str(LAYOUTS_DIR)):
+for _p in (str(ROOT), str(HTML_DIR), str(SCRIPTS_DIR), str(LAYOUTS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

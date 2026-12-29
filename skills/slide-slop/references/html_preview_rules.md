@@ -35,4 +35,4 @@
 | Giải thích chuyển động | SVG/CSS hoặc điều khiển bước nội tuyến khi cần | Manim xuất video/poster; Motion/GSAP cho ứng dụng web; Three.js chỉ khi 3D có ý nghĩa |
 | Nghiệm thu | Mở trình duyệt offline, kiểm tra responsive/print/keyboard và đối chiếu dữ liệu | Playwright/axe-core để tự động hóa khi môi trường đã duyệt công cụ |
 
-Xem [đặc tả I/O S1-06](s1_06_html_preview_io.md) khi cần kiểm tra dữ liệu đầu vào/đầu ra và [wireframe review](../templates/preview_wireframe.html) cho ví dụ chạy được offline. Không coi thư viện ở cột cuối là đã cài hay là điều kiện mặc định của preview. [Demo Design Kit thử nghiệm](design_kit_visual_rules.md) nằm riêng trong `html/design-kit/`; không tự build, chạy hoặc cài dependency của demo khi xuất slide.
+Xem [đặc tả I/O S1-06](s1_06_html_preview_io.md) khi cần kiểm tra dữ liệu đầu vào/đầu ra và [wireframe review](../html/templates/preview_wireframe.html) cho ví dụ chạy được offline. Không coi thư viện ở cột cuối là đã cài hay là điều kiện mặc định của preview. [Demo Design Kit thử nghiệm](design_kit_visual_rules.md) nằm riêng trong `html/design-kit/`; không tự build, chạy hoặc cài dependency của demo khi xuất slide.

@@ -87,7 +87,7 @@ scripts/diagram_planner.py  [Gate + Grounding]
         │      + 8 layout NDR-style (bar/timeline/pipeline/funnel/matrix/flywheel/pillars/table)
         │
         ├──► scripts/pptx_adapter.py + layouts/western_keynote.py  [Render PPTX]
-        ├──► scripts/html_adapter.py + templates/preview_base.html [Preview HTML offline + SVG flowchart]
+        ├──► html/html_adapter.py + html/templates/preview_base.html [Preview HTML offline + SVG flowchart]
         └──► scripts/check_anti_fabrication.py  [Anti-fab + Mermaid syntax/style override check]
         │
         ▼

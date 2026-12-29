@@ -6,9 +6,9 @@
 
 | Ticket | Deliverable chính | File trong vùng M4 | Tiêu chí nghiệm thu (DoD) |
 |---|---|---|---|
-| **S1-15** | `html_adapter.py` + `templates/preview_base.html` | `skills/slide-slop/scripts/html_adapter.py`, `skills/slide-slop/templates/preview_base.html` | Xuất 1 file `.html` 16:9 tự chứa offline từ `slide_spec.json`; 0 external refs; 0 CSS gradient; nút Speaker Notes (`N`); `@media print` |
+| **S1-15** | `html_adapter.py` + `html/templates/preview_base.html` | `skills/slide-slop/html/html_adapter.py`, `skills/slide-slop/html/templates/preview_base.html` | Xuất 1 file `.html` 16:9 tự chứa offline từ `slide_spec.json`; 0 external refs; 0 CSS gradient; nút Speaker Notes (`N`); `@media print` |
 | **S1-16** | Phong cách & layout `western-keynote` | `skills/slide-slop/styles/western-keynote.yaml`, `skills/slide-slop/layouts/western_keynote.py`, `skills/slide-slop/brands/brand_logo_engine.py` | Đủ chuẩn 10/20/30 (≤ 25 từ/slide, font ≥ 30pt, `notes_slide` 100%); hỗ trợ mở rộng doanh nghiệp `corp_*` & `ndr_*` không sửa `pptx_adapter.py`; hỏi `surface_mode` sáng/tối |
-| **S1-17** | Preview HTML 5 style + `speaker_notes.md` | `skills/slide-slop/scripts/html_adapter.py` | 1 lệnh xuất `.html` offline + `speaker_notes.md` sạch cho cả 5 style (`standard-clean`, `jp-corporate`, `academic-defense`, `consulting-mbb`, `western-keynote`) |
+| **S1-17** | Preview HTML 5 style + `speaker_notes.md` | `skills/slide-slop/html/html_adapter.py` | 1 lệnh xuất `.html` offline + `speaker_notes.md` sạch cho cả 5 style (`standard-clean`, `jp-corporate`, `academic-defense`, `consulting-mbb`, `western-keynote`) |
 | **S1-18** | Test chéo `standard-clean` + bị M3 test ngược `western-keynote` | `skills/slide-slop/evals/western_keynote/` | Mở thật `.pptx` trên PowerPoint/Google Slides: không vỡ dấu VN/JP, không tràn chữ, 0 raw LaTeX; xác nhận preview `.html` khớp |
 | **S1-19** | Phiếu I/O, Slop & Feature riêng cho `western-keynote` | `.anti-slop/S1-19_phieu_nop_western_keynote.md`, `skills/slide-slop/evals/western_keynote/S1-19_io_style_definition.yaml` | Nộp đủ trong sáng T2 28/12: style_id, ngôn ngữ/đối tượng, triggers Router, input/output mẫu 16:9, 8 lỗi slop bắt buộc, 3–5+ feature riêng |
 
@@ -43,7 +43,7 @@
 python kit-factory/validate_kits.py
 python evals/run_evals.py
 python skills/slide-slop/scripts/pptx_adapter.py --spec <slide_spec.json> --out <out.pptx>
-python skills/slide-slop/scripts/html_adapter.py --spec <slide_spec.json> --out-html <out.html> --out-notes <speaker_notes.md>
+python skills/slide-slop/html/html_adapter.py --spec <slide_spec.json> --out-html <out.html> --out-notes <speaker_notes.md>
 python .anti-slop/m4_customization/verify_m4_customization.py
 python .anti-slop/kaopiz_ndr/compare_kaopiz_vs_nvidia.py
 ```

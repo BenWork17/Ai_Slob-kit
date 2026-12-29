@@ -27,7 +27,7 @@ Các lỗi `VIS-FACT-01` và `VIS-CHART-02` chặn bàn giao khi làm sai thông
 
 Mã demo và scene Manim nằm trong [`html/design-kit/`](../html/design-kit). Demo này tách riêng khỏi renderer HTML mặc định và không được tự gọi từ skill. Nó dùng Node.js 22+, Python 3.10, Manim Community 0.19.1 và các phiên bản npm trong lockfile. Lockfile ghi lại phiên bản, không thay thế bước duyệt dependency.
 
-Chỉ render/build khi môi trường đã có các dependency được đội dự án kiểm duyệt và phê duyệt. Không tải, cài hay chạy package chưa được duyệt. Khi không có môi trường đó, dùng [wireframe offline không phụ thuộc các package này](../templates/preview_wireframe.html).
+Chỉ render/build khi môi trường đã có các dependency được đội dự án kiểm duyệt và phê duyệt. Không tải, cài hay chạy package chưa được duyệt. Khi không có môi trường đó, dùng [wireframe offline không phụ thuộc các package này](../html/templates/preview_wireframe.html).
 
 Từ repo root, scene [`PipelineScene`](../html/design-kit/pipeline_scene.py) dùng tên `pipeline.mp4` và `pipeline-poster.png` với media dir `.anti-slop/frontend-design-kit/manim`. Sau khi có hai asset và môi trường đã duyệt, chạy `npm.cmd run build` trong `skills/slide-slop/html/design-kit`. Bản build nhúng JavaScript, CSS, poster và MP4; HTML xuất ra tại `Agen/frontend-design-kit/index.html`. Video, cache và bản xuất không được đưa lên Git chung.
 

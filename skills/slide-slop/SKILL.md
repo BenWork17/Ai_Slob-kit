@@ -66,7 +66,7 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
    - Đọc `.anti-slop/anti_fab_report.json` và `.anti-slop/slop_findings.json`.
    - Có finding `hard_gate` (`SLIDE-FACT-01`, `SLIDE-FACT-10`, `SLIDE-FACT-14`, `SLIDE-FACT-15`, `SLIDE-FACT-16`, `SLIDE-DIAG-01`) → **BLOCKED**: sửa theo nguồn hoặc dừng hỏi người dùng; không được bỏ qua.
    - Không có `evidence_dir` → số liệu từ input phải gắn nhãn `UNVERIFIED`, không được ghi `VERIFIED`.
-5. Gọi `skills/slide-slop/scripts/pptx_adapter.py` (chính) và `skills/slide-slop/scripts/html_adapter.py` (nếu yêu cầu preview). Layout `diagram_*` được render native bởi `skills/slide-slop/layouts/diagram_engine.py` (lưới 4pt/8pt, nối 0-gap, ARC mượt cho flywheel, tương phản >= 4.5:1, 0 gradient).
+5. Gọi `skills/slide-slop/scripts/pptx_adapter.py` (chính) và `skills/slide-slop/html/html_adapter.py` (nếu yêu cầu preview). Layout `diagram_*` được render native bởi `skills/slide-slop/layouts/diagram_engine.py` (lưới 4pt/8pt, nối 0-gap, ARC mượt cho flywheel, tương phản >= 4.5:1, 0 gradient).
 6. Chạy `skills/slide-slop/scripts/check_slide_slop.py` + `core/score_engine.py` và nhắc chạy thêm `check_anti_fabrication.py --pptx <out.pptx>` để xác nhận đạt ngưỡng `READY` / `ACCEPTABLE` và 0 vi phạm chống bịa.
 
 ## Workflow `FIX`
@@ -84,7 +84,7 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
 - Quy tắc chống bịa cốt lõi: `NO_INVENTED_NUMBERS`, `NO_INVENTED_CHART_DATA`, `NO_INVENTED_SOURCES`, `NO_INVENTED_RELATIONSHIPS`, `NO_INVENTED_DIAGRAM_STRUCTURE`, `NO_SILENT_CONFLICT_RESOLUTION`, `NO_INVENTED_UNITS_OR_AXES`, `NO_UNSUPPORTED_PERCENTAGE`, `NO_EXTRAPOLATION`, `NO_SILENT_UNVERIFIED_UPGRADE`.
 
 ## Owner M4 (Bảo) — Sprint 1 Checklist
-- **S1-15:** `scripts/html_adapter.py` + `templates/preview_base.html` xuất HTML 16:9 offline tự chứa.
+- **S1-15:** `html/html_adapter.py` + `html/templates/preview_base.html` xuất HTML 16:9 offline tự chứa.
 - **S1-16:** `styles/western-keynote.yaml` + `layouts/western_keynote.py` (+ `brand_logo_engine.py`) đủ 10/20/30, `notes_slide` 100%, layout `corp_*` & `ndr_*` cho slide doanh nghiệp có logo.
 - **S1-17:** 1 lệnh xuất `.html` offline + `speaker_notes.md` cho cả 5 style.
 - **S1-18:** Test chéo `standard-clean`, kiểm tra preview `.html` và mở thật `.pptx` trên PowerPoint/Google Slides.
