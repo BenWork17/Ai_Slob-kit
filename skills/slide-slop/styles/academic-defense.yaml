@@ -1,27 +1,35 @@
+# AI Agent: đọc đủ 2 file dưới đây TRƯỚC khi lập slide_spec.json
+#   references/academic_defense/academic_defense_spec.md    -> input, output, quy trình, kiểm chứng, khi nào là xong
+#   references/academic_defense/academic_defense_design.md  -> tiêu chuẩn thiết kế từng loại slide
 style_id: academic-defense
 owner: M2
 display_name: "Academic / Thesis Defense (Beamer)"
-title_kind: topic_title
+title_kind: topic_title            # mặc định; slide kết quả đặt riêng title_kind: action_title
 font_family: "Arial"
-min_font_pt: 20
-max_words_per_slide: 65
+min_font_pt: 20                     # chữ nội dung; bảng, nhãn biểu đồ, chân trang: xem design mục 2
+max_words_per_slide: 65             # cách đếm: xem design mục 2
 require_breadcrumb: true
 require_citation: true
 require_math_rendered: true
 require_appendix: true
-require_speaker_notes: false
+require_speaker_notes: false        # không bắt buộc mọi slide; slide có số liệu cần khối [Nguồn số liệu]
 palette:
   background: "#FFFFFF"
   text: "#14181F"
   accent: "#1B4965"
   muted: "#5A6577"
-layout_preference: "two_column_math_intuition"
+  surface: "#F1F5F9"
+  border: "#CBD5E1"
+  chart_context: "#8593A8"          # mô hình dùng để so sánh
+  chart_2: "#C8553D"                # nhóm ngang hàng thứ hai
+  chart_3: "#2A9D8F"                # nhóm ngang hàng thứ ba
+layout_preference: "two_column_math_intuition"  # chỉ cho slide công thức; slide khác chọn theo design mục 4
 forbidden: ["gradient", "glow", "emoji", "raw_latex"]
 layout_defaults:
-  logo_position: "top_left"
+  logo_position: "top_right"
   logo_height_in: 0.44
   margins: { x_in: 0.65, top_in: 0.35, footer_in: 0.42 }
-  title_pt: 24
+  title_pt: 28
   body_pt: 20
   show_header_section: true
   show_footer: true
