@@ -1,6 +1,29 @@
-version: "0.2"
+version: "0.3"
 confidence_threshold: 0.70
 min_margin: 0.15
+
+template_routing:
+  strategy: canva_first
+  canva_mcp_server_url: "https://mcp.canva.com/mcp"
+  allow_dynamic_create_design: true
+  allow_local_fallback: true
+  auto_select_threshold: 0.70
+  auto_select_min_margin: 0.15
+  disambiguate_threshold: 0.50
+  archetypes_file: "skills/slide-slop/templates/archetypes.yaml"
+  canva_tool_sequence:
+    - "list-brand-kits"
+    - "search-brand-templates"
+    - "search-designs"
+    - "get-brand-template-dataset"
+    - "autofill-design"
+    - "create-design-from-brand-template"
+    - "create-design"
+    - "get-create-design-async-job"
+    - "read-design"
+    - "edit-design"
+    - "get-export-formats"
+    - "export-design"
 
 styles:
   slide:
@@ -14,6 +37,17 @@ styles:
         skill: "skills/slide-slop/SKILL.md"
         style_file: "skills/slide-slop/styles/standard-clean.yaml"
         description: "Bản chuẩn gọn, sạch, trung tính dùng làm fallback mặc định."
+        generic_fallback: true
+        domains: ["general", "internal_report"]
+        purposes: ["report", "teach"]
+        audience_signals: ["internal_team", "general"]
+        density: "balanced"
+        tone: "neutral_clean"
+        visual_affinity: ["tables", "charts", "diagrams"]
+        canva_search_queries:
+          - "clean business presentation"
+          - "structured report presentation"
+          - "minimal professional deck"
 
       jp-corporate:
         owner: "Nguyễn Bá Nam"
@@ -23,6 +57,17 @@ styles:
         skill: "skills/slide-slop/SKILL.md"
         style_file: "skills/slide-slop/styles/jp-corporate.yaml"
         description: "Doanh nghiệp Nhật: đầy đủ bối cảnh, bảng biểu, rủi ro, nguồn/ngày & Appendix."
+        generic_fallback: false
+        domains: ["enterprise_jp", "sier", "vendor_governance"]
+        purposes: ["report", "propose", "ringi"]
+        audience_signals: ["jp_client", "sier_partner", "japanese_enterprise", "internal_management"]
+        density: "dense"
+        tone: "formal_keigo_taigen"
+        visual_affinity: ["tables", "risk_section", "appendix", "timeline"]
+        canva_search_queries:
+          - "japanese corporate proposal"
+          - "enterprise project progress report"
+          - "formal business status review japan"
 
       academic-defense:
         owner: "Lê Minh"
@@ -32,6 +77,17 @@ styles:
         skill: "skills/slide-slop/SKILL.md"
         style_file: "skills/slide-slop/styles/academic-defense.yaml"
         description: "Học thuật / Bảo vệ: nền sáng, body >= 20pt, 2 cột math+trực giác, LaTeX chuẩn & backup slides."
+        generic_fallback: false
+        domains: ["academic", "research", "thesis_defense"]
+        purposes: ["defend", "seminar", "paper"]
+        audience_signals: ["academic_committee", "professor", "conference_audience", "peer_reviewers"]
+        density: "balanced"
+        tone: "rigorous_academic"
+        visual_affinity: ["math_latex", "charts", "tables", "experiments", "backup_slides"]
+        canva_search_queries:
+          - "academic thesis defense"
+          - "research seminar presentation"
+          - "scientific conference slides"
 
       western-keynote:
         owner: "Phan Gia Bảo"
@@ -41,6 +97,20 @@ styles:
         skill: "skills/slide-slop/SKILL.md"
         style_file: "skills/slide-slop/styles/western-keynote.yaml"
         description: "Keynote / Pitch: 1 ý/slide, <= 25 từ, font >= 30pt, tương phản mạnh + speaker_notes."
+        generic_fallback: false
+        domains: ["product_launch", "startup_pitch", "brand_story", "corporate_strategy"]
+        purposes: ["persuade", "pitch", "announce", "story"]
+        audience_signals: ["investors", "customers", "conference_stage", "executives"]
+        density: "concise"
+        tone: "minimal_high_contrast"
+        visual_affinity: ["hero_metrics", "architecture", "stack", "flywheel", "keynote_statement"]
+        canva_search_queries:
+          - "investor pitch deck"
+          - "startup seed pitch deck"
+          - "minimal keynote presentation"
+          - "product launch presentation"
 
 # Backlog after v1.0 (removed from active Sprint 1 routing):
 #   consulting-mbb -> deferred while Nguyễn Văn Chương leads HTML previews for all 3 active styles.
+#   Available in skills/slide-slop/styles/consulting-mbb.yaml and mapped via templates/archetypes.yaml
+#   for content-driven local fallback (consulting-strategy) without altering legacy router evals.
