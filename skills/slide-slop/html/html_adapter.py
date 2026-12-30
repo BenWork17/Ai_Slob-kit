@@ -8,10 +8,12 @@ Zero external CDN, zero CSS gradients, base64-embedded logos when brand is activ
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import json
 import math
 import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from typing import Any
 
@@ -27,12 +29,13 @@ for _p in (str(HTML_DIR), str(SCRIPTS_DIR), str(LAYOUTS_DIR)):
 import pptx_adapter as pa  # noqa: E402
 import brand_logo_engine as ble  # noqa: E402
 from html_charts import render_chart  # noqa: E402
+from slide_style import canvas_variables, chrome, presentation_tokens  # noqa: E402
 
 TEMPLATE_PATH = HTML_DIR / "templates" / "preview_base.html"
 
 
 def _esc(val: Any) -> str:
-    return html.escape(str(val or ""), quote=True)
+    return html.escape("" if val is None else str(val), quote=True)
 
 
 def _render_metric_cards(metrics: list[dict[str, Any]], accent_mode: str = "metric") -> str:
@@ -55,16 +58,15 @@ def _render_metric_cards(metrics: list[dict[str, Any]], accent_mode: str = "metr
 
 
 def _html_flow_palette(style: dict[str, Any], brand_ctx: dict[str, Any] | None, is_dark: bool) -> dict[str, str]:
-    raw: dict[str, Any] = {}
+    raw: dict[str, Any] = dict((style or {}).get("palette") or {})
     if brand_ctx and brand_ctx.get("palette"):
         raw.update(brand_ctx["palette"])
-    raw.update((style or {}).get("palette") or {})
     if is_dark:
         return {
-            "bg": str(raw.get("bg_dark") or raw.get("background") or "#0B0D10"),
-            "fg": str(raw.get("text_on_dark") or raw.get("text") or "#FFFFFF"),
-            "muted": str(raw.get("muted_on_dark") or raw.get("muted") or "#CBD5E1"),
-            "accent": str(raw.get("accent_on_dark") or raw.get("accent") or "#38BDF8"),
+            "bg": str((raw.get("bg_dark") if brand_ctx else None) or raw.get("background") or "#0B0D10"),
+            "fg": str((raw.get("text_on_dark") if brand_ctx else None) or raw.get("text") or "#FFFFFF"),
+            "muted": str((raw.get("muted_on_dark") if brand_ctx else None) or raw.get("muted") or "#CBD5E1"),
+            "accent": str((raw.get("accent_on_dark") if brand_ctx else None) or raw.get("accent") or "#38BDF8"),
             "surface": str(raw.get("surface_on_dark") or "#141821"),
             "border": str(raw.get("border_on_dark") or "#2A3140"),
             "alert": str(raw.get("alert") or "#FCA5A5"),
@@ -505,6 +507,40 @@ def _render_diagram_html(
     return ""
 
 
+def _academic_formula(sl: dict[str, Any], color: str) -> str:
+    def embedded(path: Path) -> str:
+        if path.is_file() and path.stat().st_size <= 8 * 1024 * 1024:
+            data = path.read_bytes()
+            if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                uri = base64.b64encode(data).decode("ascii")
+                return f'<img class="formula-image" src="data:image/png;base64,{uri}" alt="Công thức">'
+        return ""
+
+    supplied = sl.get("math_png_path")
+    if supplied:
+        try:
+            picture = embedded(Path(supplied))
+            if picture:
+                return picture
+        except OSError:
+            pass
+    if sl.get("math_latex"):
+        from render_math_png import MathRenderError, render_math_png
+
+        try:
+            work = ROOT / ".anti-slop"
+            work.mkdir(exist_ok=True)
+            with TemporaryDirectory(prefix="html-formula-", dir=work) as scratch:
+                path = Path(scratch) / "formula.png"
+                render_math_png(sl["math_latex"], path, color=color)
+                picture = embedded(path)
+                if picture:
+                    return picture
+        except (MathRenderError, OSError):
+            pass
+    return '<p class="chart-warning">Không thể hiển thị công thức từ dữ liệu nguồn.</p>'
+
+
 def _render_slide_inner(
     sl: dict[str, Any],
     idx: int,
@@ -515,28 +551,23 @@ def _render_slide_inner(
     brand_ctx: dict[str, Any] | None,
 ) -> tuple[str, bool]:
     layout = str(sl.get("layout") or "bullets")
-    surface_mode = (brand_ctx.get("surface_mode") if (corporate_mode and brand_ctx) else "auto") or "auto"
-    if corporate_mode and surface_mode == "light":
-        surface = "light"
-    elif corporate_mode and surface_mode == "dark":
-        surface = "dark"
-    elif corporate_mode and surface_mode == "mixed":
-        surface = "dark" if layout in {"corp_cover", "corp_closing_cta", "ndr_cover", "ndr_closing"} else "light"
+    rules = chrome(style, layout, corporate=corporate_mode)
+    surface_mode = (brand_ctx.get("surface_mode") if brand_ctx else "auto") or "auto"
+    if corporate_mode:
+        if surface_mode == "mixed":
+            is_dark = layout in {"corp_cover", "corp_closing_cta", "ndr_cover", "ndr_closing"}
+        elif surface_mode in {"light", "dark"}:
+            is_dark = surface_mode == "dark"
+        else:
+            is_dark = (sl.get("surface") or ("dark" if layout in {"corp_cover", "corp_closing_cta"} else "light")) == "dark"
     else:
-        surface = str(sl.get("surface") or ("dark" if layout in {"corp_cover", "corp_closing_cta"} else "light"))
-    is_dark = surface == "dark" if corporate_mode else layout in {"cover", "cta"}
-    if not corporate_mode and layout not in {"cover", "statement", "hero_metric", "pillars", "metric_compare", "cta"}:
-        # Preserve dark palette for non-corporate styles that use light background
-        pal_style = style.get("palette") or {}
-        if pal_style.get("background", "#FFFFFF").upper() == "#FFFFFF":
+        # Plain decks use their YAML palette on every layout, including cover/closing.
+        bg = (spec.get("brand") or {}).get("palette", {}).get("background", "#FFFFFF")
+        try:
+            rgb = tuple(int(bg[i:i+2], 16) for i in (1, 3, 5))
+            is_dark = sum(c * weight for c, weight in zip(rgb, (.299, .587, .114))) < 90
+        except (TypeError, ValueError):
             is_dark = False
-        elif layout.startswith("diagram_"):
-            _bg_hex = str(pal_style.get("background") or "#FFFFFF").lstrip("#")
-            try:
-                if (0.299 * int(_bg_hex[0:2], 16) + 0.587 * int(_bg_hex[2:4], 16) + 0.114 * int(_bg_hex[4:6], 16)) < 90:
-                    is_dark = True
-            except Exception:
-                pass
 
     title = str(sl.get("title") or "")
     subtitle = str(sl.get("subtitle") or "")
@@ -667,40 +698,53 @@ def _render_slide_inner(
     if sl.get("callout") and layout not in {"corp_market_funnel"}:
         body_parts.append(f'<div class="callout-line">{_esc(sl["callout"])}</div>')
 
+    if style.get("layout_preference") == "two_column_math_intuition" and (sl.get("math_latex") or sl.get("math_png_path")):
+        # The academic pack puts the supplied formula at left and intuition at right.
+        formula = _academic_formula(sl, _html_flow_palette(style, brand_ctx, is_dark)["fg"])
+        body_parts = ([f'<div class="math-intuition"><div>{formula}</div><div>{"".join(body_parts)}</div></div>']
+                      if body_parts else [formula])
+
     # Headings / top row
     show_top_divider = corporate_mode and layout not in {"corp_cover", "corp_closing_cta"}
     top_html = (
         f'<div class="slide-top">'
         f'{logo_img_html}'
         f'<div class="slide-headings">'
-        f'{"<div class=kicker>" + _esc(section) + "</div>" if section else ""}'
+        f'{"<div class=kicker>" + _esc(section) + "</div>" if section and rules["section"] else ""}'
         f'<h2 class="slide-title">{_esc(title)}</h2>'
         f'</div></div>'
     )
     if show_top_divider:
         top_html += '<div class="divider"></div>'
 
-    footer_left = "  |  ".join(p for p in [citation, str(meta.get("date_stamp") or "")] if p)
-    if not corporate_mode:
-        footer_left = citation
-    footer_right = f"{sl.get('index', idx)} / {total}"
-    if meta.get("confidential_label"):
-        footer_right = f"{meta['confidential_label']}  ·  {footer_right}"
-    footer_html = (
-        f'<div class="slide-footer"><span>{_esc(footer_left)}</span>'
-        f'<span>{_esc(footer_right)}</span></div>'
-    )
+    # Keep explicit source information even if the chosen slide design hides it.
+    date = str(meta.get("date_stamp") or "") if corporate_mode or style.get("require_date_stamp") else ""
+    confidential = str(meta.get("confidential_label") or "")
+    footer_left = "  |  ".join(p for p in [citation, date] if p) if rules["citation"] else ""
+    footer_right = "  ·  ".join(p for p in [confidential, f"{sl.get('index', idx)} / {total}" if rules["page_number"] else ""] if p) if rules["footer"] else ""
+    footer_html = (f'<div class="slide-footer"><span>{_esc(footer_left)}</span><span>{_esc(footer_right)}</span></div>'
+                   if footer_left or footer_right else "")
+    outside = [section] if section and not rules["section"] else []
+    if not rules["citation"]:
+        outside.extend(p for p in [citation, date] if p)
+    if confidential and not rules["footer"]:
+        outside.append(confidential)
+    context_html = ('<details class="source-context" open><summary>Ngữ cảnh và nguồn</summary>'
+                    + ''.join(f'<p>{_esc(p)}</p>' for p in outside) + '</details>') if outside else ""
+    flags = (" no-left-strip" if not rules["left_strip"] else "") + (" no-top-strip" if not rules["top_strip"] else "")
+    accent_html = '<div class="slide-accent-bar"></div>' if rules["left_strip"] else ""
     notes_text = _esc(sl.get("speaker_notes") or "")
 
     slide_html = (
-        f'<section class="slide-wrap{" theme-dark" if is_dark else ""}{" branded" if corporate_mode else ""}" '
+        f'<section class="slide-wrap{" theme-dark" if is_dark else ""}{" branded" if corporate_mode else ""}{flags}" '
         f'data-slide="{sl.get("index", idx)}">\n'
         f'  <div class="slide">\n'
-        f'    <div class="slide-accent-bar"></div>\n'
+        f'    {accent_html}\n'
         f'    {top_html}\n'
         f'    <div class="slide-body">{"".join(body_parts)}</div>\n'
         f'    {footer_html}\n'
         f'  </div>\n'
+        f'  {context_html}\n'
         f'  <div class="notes-box">{notes_text}</div>\n'
         f'</section>'
     )
@@ -719,8 +763,11 @@ def render_html(raw_spec: dict[str, Any], out_html_path: str | Path | None = Non
     )
     brand_ctx = ble.resolve_corporate_brand(spec, style) if corporate_mode else None
 
-    pal = (brand_ctx["palette"] if brand_ctx else dict(style.get("palette") or pa.DEFAULT_PALETTE))
+    pal = brand_ctx["palette"] if brand_ctx else brand["palette"]
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    # The PPTX adapter supplies generation defaults; conversion must not invent a source date.
+    if not (raw_spec.get("meta") or {}).get("date_stamp"):
+        spec["meta"]["date_stamp"] = ""
     slides = spec.get("slides") or []
     total = len(slides)
     slide_blocks: list[str] = []
@@ -733,7 +780,9 @@ def render_html(raw_spec: dict[str, Any], out_html_path: str | Path | None = Non
     lang = str(spec.get("language") or "vi")
     if lang not in {"vi", "en", "ja"}:
         lang = "vi"
-    font_family = brand_ctx["font_family"] if brand_ctx else style.get("font_family", "Arial")
+    tokens = presentation_tokens(style, brand_ctx["font_family"] if brand_ctx else brand.get("font_family"))
+    canvas = canvas_variables(*pa.ASPECT_RATIOS[spec["aspect_ratio"]])
+    plain = not corporate_mode
     doc_meta = f"{spec.get('style_id')} · {total} slides · {spec.get('aspect_ratio')}"
     if brand_ctx and brand_ctx.get("company_name"):
         doc_meta = f"{brand_ctx['company_name']} · {doc_meta}"
@@ -750,12 +799,16 @@ def render_html(raw_spec: dict[str, Any], out_html_path: str | Path | None = Non
         "{{BORDER}}": pal.get("border", "#E2E8F0"),
         "{{ALERT}}": pal.get("alert", "#B91C1C"),
         "{{ACCENT_SOFT}}": pal.get("accent_soft", "#EFF6FF"),
-        "{{BG_DARK}}": pal.get("bg_dark", "#111827"),
-        "{{TEXT_ON_DARK}}": pal.get("text_on_dark", "#FFFFFF"),
-        "{{MUTED_ON_DARK}}": pal.get("muted_on_dark", "#CBD5E1"),
-        "{{ACCENT_ON_DARK}}": pal.get("accent_on_dark", "#38BDF8"),
+        "{{BG_DARK}}": pal.get("background") if plain else pal.get("bg_dark", "#111827"),
+        "{{TEXT_ON_DARK}}": pal.get("text") if plain else pal.get("text_on_dark", "#FFFFFF"),
+        "{{MUTED_ON_DARK}}": pal.get("muted") if plain else pal.get("muted_on_dark", "#CBD5E1"),
+        "{{ACCENT_ON_DARK}}": pal.get("accent") if plain else pal.get("accent_on_dark", "#38BDF8"),
         "{{SURFACE_ON_DARK}}": pal.get("surface_on_dark", "#1F2937"),
-        "{{FONT_FAMILY}}": font_family,
+        "{{FONT_FAMILY}}": tokens["font"],
+        "{{STYLE_ID}}": _esc(style["style_id"]),
+        "{{STYLE_VARIABLES}}": tokens["variables"],
+        "{{CANVAS_VARIABLES}}": canvas,
+        "{{DECK_MODE}}": "plain-deck" if plain else "corporate-deck",
         "{{SLIDES_HTML}}": "\n".join(slide_blocks),
     }
     rendered = template

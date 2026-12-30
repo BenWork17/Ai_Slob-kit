@@ -25,6 +25,7 @@ STRUCTURED_FIELDS = {'index', 'layout', 'title', 'title_kind', 'section', 'subti
 sys.path.insert(0, str(ROOT))
 import yaml
 from core.route_request import route_request
+from slide_style import CANVAS_HEIGHT_IN, canvas_variables, chrome, presentation_tokens
 
 
 def esc(value: str) -> str:
@@ -162,6 +163,7 @@ def choose_content(blocks: list[str], title: str, source: dict[str, Any] | None,
         return {}, [str(exc)]
     content = {k: source[k] for k in ('title', 'section', 'subtitle', 'bullets', 'callout', 'source_citation', 'is_appendix') if k in source}
     content['table'] = grid
+    content['layout'] = source.get('layout') or 'bullets'
     # Footer date is rendered only if it can be bound to this exact page with the rest of the fields.
     date = (spec.get('meta') or {}).get('date_stamp') or ''
     parts = [content.get('section') or '', content['title'], content.get('subtitle') or '',
@@ -182,28 +184,13 @@ def stylesheet(style: dict[str, Any]) -> dict[str, str]:
     tokens = {k: palette.get(key, fallback) for k, (key, fallback) in defaults.items()}
     if any(not isinstance(v, str) or not CSS_HEX.fullmatch(v) for v in tokens.values()):
         raise ValueError('Palette style dùng màu không được renderer hỗ trợ.')
-    font = style.get('font_family') or 'Arial'
-    if not isinstance(font, str) or not re.fullmatch(r'[A-Za-z0-9 _-]{1,60}', font):
-        raise ValueError('Font style không hợp lệ cho HTML converter.')
-    defaults = style.get('layout_defaults') or {}
-    margins = defaults.get('margins') or {}
-
-    def number(data: dict[str, Any], key: str, fallback: int | float) -> int | float:
-        value = data.get(key)
-        return fallback if value is None else value
-
-    title = max(20, min(60, int(number(defaults, 'title_pt', 24))))
-    body = max(12, min(44, max(int(number(defaults, 'body_pt', 16)), int(number(style, 'min_font_pt', 14)))))
-    pad = max(3, min(9, float(number(margins, 'x_in', .65)) * 8))
-    top = max(2, min(8, float(number(margins, 'top_in', .35)) * 8))
-    return {**tokens, 'font': f'"{font}"', 'title_size': f'{title}pt', 'body_size': f'{body}pt',
-            'inline_pad': f'{pad:g}%', 'block_pad': f'{top:g}%',
-            'align': 'center' if style.get('title_kind') == 'hero_phrase' else 'flex-start'}
+    return {**tokens, **presentation_tokens(style)}
 
 
-def render_native(content: dict[str, Any]) -> str:
-    out = ['<article class="slide">']
-    if content.get('section'):
+def render_native(content: dict[str, Any], style: dict[str, Any], page_num: int, canvas: str) -> str:
+    rules = chrome(style, content.get('layout', 'bullets'))
+    out = [f'<div class="slide-frame" style="{canvas}"><article class="slide">']
+    if content.get('section') and rules['section']:
         out.append(f'<p class="section">{esc(content["section"])}</p>')
     if content.get('is_appendix'):
         out.append('<p class="appendix">Phụ lục / Appendix</p>')
@@ -220,10 +207,21 @@ def render_native(content: dict[str, Any]) -> str:
         out.append(f'<div class="table-scroll" tabindex="0" aria-label="Bảng dữ liệu"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>')
     if content.get('callout'):
         out.append(f'<p class="sub">{esc(content["callout"])}</p>')
-    footer = [esc(content[k]) for k in ('source_citation', 'date_stamp') if content.get(k)]
-    if footer:
-        out.append('<p class="attribution">' + ''.join(f'<span>{x}</span>' for x in footer) + '</p>')
-    return ''.join(out) + '</article>'
+    footer = [content[k] for k in ('source_citation', 'date_stamp') if content.get(k)]
+    visible = footer if rules['citation'] else []
+    if rules['page_number']:
+        visible = [*visible, str(page_num)]
+    if visible:
+        out.append('<p class="attribution">' + ''.join(f'<span>{esc(x)}</span>' for x in visible) + '</p>')
+    out.append('</article></div>')
+    # Retain original source text without putting forbidden header/footer chrome on the slide.
+    outside = ([content['section']] if content.get('section') and not rules['section'] else [])
+    if not rules['citation']:
+        outside.extend(footer)
+    if outside:
+        out.append('<details class="source-context" open><summary>Ngữ cảnh và nguồn từ PDF</summary>'
+                   + ''.join(f'<p>{esc(x)}</p>' for x in outside) + '</details>')
+    return ''.join(out)
 
 
 def snapshot(page: Any, pdf: Any) -> bytes:
@@ -296,6 +294,9 @@ def convert(args: argparse.Namespace) -> tuple[dict[str, Any], str | None]:
             notes = (source or {}).get('speaker_notes', '') if source is not None and not review and blocks else ''
             if style.get('require_speaker_notes') and not notes:
                 warnings.append('SPEAKER_NOTES_NOT_AVAILABLE')
+            ratio = page.rect.width / page.rect.height
+            if not 1 <= ratio <= 2.5:
+                reasons.append('PAGE_RATIO_OUTSIDE_SLIDE_RANGE')
             if args.preserve_pages:
                 reasons.append('PRESERVE_PAGES_REQUESTED')
             reasons = list(dict.fromkeys(reasons))
@@ -314,13 +315,14 @@ def convert(args: argparse.Namespace) -> tuple[dict[str, Any], str | None]:
                     warnings.append('SCAN_OR_NO_EXTRACTABLE_TEXT')
                 mode = 'source_page'
             else:
-                fragment = render_native(content)
+                fragment = render_native(content, style, i, canvas_variables(ratio * CANVAS_HEIGHT_IN))
                 mode = 'structured_html'
                 page_title = content['title']
             if notes:
                 fragment += f'<details class="notes"><summary>Lời dẫn từ spec</summary><p>{esc(notes)}</p></details>'
             parts.append(f'<section class="sheet" id="page-{i}" aria-label="{esc(page_title)}">{fragment}</section>')
-            report['pages'].append({'page': i, 'mode': mode, 'reasons': reasons, 'warnings': warnings})
+            report['pages'].append({'page': i, 'mode': mode, 'reasons': reasons, 'warnings': warnings,
+                                    'source_size_pt': [page.rect.width, page.rect.height]})
         report['structured_pages'] = sum(p['mode'] == 'structured_html' for p in report['pages'])
         report['source_pages'] = doc.page_count - report['structured_pages']
         report['status'] = 'REVIEW_REQUIRED' if report['warnings'] or any(p['reasons'] or p['warnings'] for p in report['pages']) else 'CONVERTED'

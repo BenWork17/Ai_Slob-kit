@@ -9,13 +9,21 @@ import unittest
 from pathlib import Path
 
 import pymupdf as pdf
+import yaml
 
-from pdf_to_html import choose_content, stylesheet
+from html_adapter import render_html
+from pdf_to_html import choose_content, render_native, stylesheet
+from slide_style import canvas_variables
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = Path(__file__).with_name('pdf_to_html.py')
 TITLE = 'Status & limits'
 BODY = 'Actual: 0; delta: -2 kg.'
+
+
+def style_pack(name):
+    path = ROOT / 'skills' / 'slide-slop' / 'styles' / f'{name}.yaml'
+    return yaml.safe_load(path.read_text(encoding='utf-8'))
 
 
 class Conversion(unittest.TestCase):
@@ -55,9 +63,9 @@ class Conversion(unittest.TestCase):
         return str(path)
 
     def test_same_pdf_different_style_same_data(self):
-        for style, background, size in (('western-keynote', '#0B0D10', '44pt'), ('academic-defense', '#FFFFFF', '24pt'),
-                                        ('jp-corporate', '#FFFFFF', '20pt'), ('standard-clean', '#FFFFFF', '22pt')):
+        for style in ('western-keynote', 'academic-defense', 'jp-corporate', 'standard-clean'):
             with self.subTest(style=style):
+                pack = style_pack(style)
                 result, info, out = self.invoke(style, '--style', style)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(info['routing']['resolved_style_id'], style)
@@ -65,8 +73,11 @@ class Conversion(unittest.TestCase):
                 self.assertIn('SOURCE_VISUAL', info['pages'][1]['reasons'])
                 self.assertIn('SCAN_OR_NO_EXTRACTABLE_TEXT', info['pages'][2]['warnings'])
                 markup = out.read_text(encoding='utf-8')
-                self.assertIn(f'--slide-bg:{background}', markup)
-                self.assertIn(f'--title-size:{size}', markup)
+                self.assertIn(f'--slide-bg:{pack["palette"]["background"]};', markup)
+                self.assertIn(f'--slide-title-pt:{pack["layout_defaults"]["title_pt"]};', markup)
+                self.assertIn(f'--slide-body-pt:{pack["layout_defaults"]["body_pt"]};', markup)
+                self.assertIn('style="--slide-aspect:1.77777778;', markup)
+                self.assertEqual(info['pages'][0]['source_size_pt'], [960.0, 540.0])
                 self.assertIn('Status &amp; limits', markup)
                 self.assertIn(BODY, markup)
                 self.assertEqual(markup.count('src="data:image/png;base64,'), 2)
@@ -133,12 +144,63 @@ class Conversion(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(info['routing']['resolved_style_id'], 'academic-defense')
 
+    def test_mixed_pdf_page_ratios(self):
+        self.pdf = self.path / 'mixed.pdf'
+        with pdf.open() as doc:
+            for width in (720, 960):
+                page = doc.new_page(width=width, height=540)
+                page.insert_text((65, 85), TITLE, fontsize=42)
+                page.insert_text((65, 157), BODY, fontsize=21)
+            doc.save(self.pdf)
+        result, info, output = self.invoke('mixed', '--style', 'western-keynote')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(info['structured_pages'], 2)
+        markup = output.read_text(encoding='utf-8')
+        self.assertIn('style="--slide-aspect:1.33333333;', markup)
+        self.assertIn('style="--slide-aspect:1.77777778;', markup)
+        self.assertEqual(markup.count(BODY), 2)
+
     def test_preserve_all_pages(self):
         result, info, out = self.invoke('preserve', '--style', 'jp-corporate', '--preserve-pages')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(info['source_pages'], 3)
         self.assertTrue(all('PRESERVE_PAGES_REQUESTED' in page['reasons'] for page in info['pages']))
         self.assertEqual(out.read_text(encoding='utf-8').count('src="data:image/png;base64,'), 3)
+
+
+class HtmlStyleParity(unittest.TestCase):
+    def test_spec_html_and_pdf_share_style_dimensions(self):
+        for name in ('jp-corporate', 'academic-defense', 'western-keynote', 'standard-clean'):
+            with self.subTest(style=name):
+                pack = style_pack(name)
+                slide = dict(layout='cover', title=TITLE, section='Source section', source_citation='Source citation')
+                markup = render_html({'style_id': name, 'aspect_ratio': '4:3', 'slides': [slide]})
+                self.assertIn(stylesheet(pack)['variables'], markup)
+                self.assertIn('"' + pack['font_family'] + '"', markup)
+                self.assertIn('--slide-aspect:1.33333333;', markup)
+                pdf_markup = render_native(slide, pack, 1, canvas_variables(10))
+                self.assertIn('Source citation', markup)
+                self.assertIn('Source citation', pdf_markup)
+                if name in ('jp-corporate', 'western-keynote'):
+                    self.assertIn('class="source-context"', markup)
+                    self.assertIn('class="source-context"', pdf_markup)
+                    self.assertNotIn('class="slide-footer"', markup)
+                    self.assertNotIn('class="attribution"', pdf_markup)
+                if name == 'jp-corporate':
+                    self.assertNotIn('class="slide-accent-bar"', markup)
+                    self.assertIn('no-left-strip no-top-strip', markup)
+                    self.assertIn('"Meiryo"', markup)
+                self.assertEqual('class="slide-wrap theme-dark' in markup, name == 'western-keynote')
+
+    def test_academic_formula_is_embedded_next_to_intuition(self):
+        formula = r'\frac{1}{2}'
+        markup = render_html({'style_id': 'academic-defense', 'slides': [
+            {'title': 'Formula', 'math_latex': formula, 'bullets': ['Source explanation']},
+        ]})
+        self.assertIn('class="math-intuition"', markup)
+        self.assertIn('src="data:image/png;base64,', markup)
+        self.assertIn('Source explanation', markup)
+        self.assertNotIn(formula, markup)
 
 
 if __name__ == '__main__':
