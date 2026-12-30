@@ -6,9 +6,10 @@ script_rules:
   - SLIDE-VIS-03    # Forbidden gradient (<a:gradFill> / CSS gradient)
   - SLIDE-FONT-04   # Font below style min_font_pt
   - SLIDE-WORD-05   # Word count exceeds style max_words_per_slide
-  - SLIDE-COPY-06   # Banned AI phrases or emoji spam
+  - SLIDE-COPY-06   # Banned AI phrases, emoji spam, or leaked local file paths/filenames (e.g. results.csv, source.md, D:\...)
   - SLIDE-CITE-07   # Missing source citation when required by style
   - SLIDE-OVER-08   # Shape overflows slide boundaries or exceeds max_chars
+ban_file_path_slop: true  # Never print raw input filenames or local paths on visible slides; use human-readable source titles (keep filenames in speaker_notes/audit logs only)
 safe_fonts:
   vi_en: ["Arial", "Calibri", "Noto Sans"]
   ja: ["Yu Gothic", "Meiryo", "Noto Sans JP"]

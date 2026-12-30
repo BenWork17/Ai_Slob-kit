@@ -66,7 +66,7 @@ description: Prevent (GUARD) and fix (FIX) AI slop in presentations — PPTX pri
    - Đọc `.anti-slop/clarifications.json` (và trường `clarifications` trong `diagram_plan.json`).
    - Nếu có bất kỳ câu hỏi nào `blocking: true` → **DỪNG**, báo người dùng theo mẫu `CẦN XÁC NHẬN TRƯỚC KHI RENDER` trong `references/clarification_protocol.md`; **không tự đoán số/đơn vị/trục/quan hệ/nền**, không ghi đè `.pptx` chính thức.
    - Nếu chỉ có câu hỏi `blocking: false` (vd thiếu `evidence_dir` → gắn `UNVERIFIED`) → tiếp tục vẽ nhưng báo `LƯU Ý KIỂM CHỨNG` rõ ràng.
-3. Lập **`slide_spec.json`** khớp `schemas/slide_spec.schema.json` (nếu có diagram thì kèm `diagram_provenance`/`evidence_state`/`source_citation`).
+3. Lập **`slide_spec.json`** khớp `schemas/slide_spec.schema.json` (nếu có diagram thì kèm `diagram_provenance`/`evidence_state`/`source_citation`). **Cấm in tên file đầu vào thô hoặc đường dẫn máy cục bộ** (`results.csv`, `source.md`, `D:\...`, `.anti-slop/...`, `*.pdf`) lên chữ hiển thị hoặc `source_citation` trên slide — luôn đổi sang tên nguồn tự nhiên cho người đọc (chỉ giữ tên file gốc trong `speaker_notes`/log nếu cần đối chiếu).
 4. **Anti-Fabrication Gate (trước khi render):**
    ```powershell
    python skills/slide-slop/scripts/check_anti_fabrication.py `

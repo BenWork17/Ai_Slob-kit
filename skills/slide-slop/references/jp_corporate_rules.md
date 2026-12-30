@@ -74,6 +74,7 @@
 - **Đơn vị & ngày tháng:** tiền tệ dùng **`円`/`万円`/`億円`** (chỉ dùng `JPY` khi so đa ngoại tệ); Cover & mốc trang trọng dùng **`YYYY年MM月DD日`**; *Taigen-dome* **không chấm `。`** cuối bullet; dấu `：` và `（）` toàn giác cho tiếng Nhật, `()` bán giác cho đơn vị ASCII; tách rõ trạng thái **`実績` / `見込み・暫定` / `案` / `要確認・継続審議`** và nhãn `抜粋`/`一部加工`.
 - **Thuật ngữ kỹ thuật:** viết tắt tiếng Anh/chuyên ngành trên trang dành cho lãnh đạo hoặc HR phải kèm giải thích ngắn bằng tiếng Nhật phổ thông.
 - **Từ/cụm mùi AI cấm:** `急速に変化する現代`, `画期的`, `革新的`, `シームレス`, `ソリューション`, `シナジー`, `フェーズ` *(→ `段階`/`工程`)*, `エグゼクティブサマリー` *(→ `要約・結論`)*, lạm dụng `強化/最適化/効率化`, lặp khuôn `3つの柱` nhiều trang, `〜と言っても過言ではない`, lạm dụng `〜させていただきます`, văn ghép cứng `移行提案します` *(→ `移行を提案します`)*, lộ tên khung `Situation/Complication`.
+- **Cấm lộ đường dẫn / tên file nội bộ (`file-path slop`):** Tuyệt đối không in đường dẫn máy cục bộ (`D:\...`, `/Users/...`, `.anti-slop/...`) hay tên file đầu vào thô (`results.csv`, `source.md`, `slide_spec.json`, `*.pdf`, `*.pptx`, `*.xlsx`) lên bất kỳ vị trí hiển thị nào trên slide (tiêu đề, tiêu đề bảng, nội dung, kể cả dòng `出典` / `※`). Luôn viết bằng tên tài liệu/nguồn tự nhiên cho người đọc (vd. `社内PoC評価結果（2026年12月）`, `方式別の評価値`, `会社紹介資料`); nếu cần truy vết tên file gốc chỉ ghi trong `speaker_notes` hoặc log kiểm tra.
 
 ### 4.3. Nhất quán nghiệp vụ (`整合性`)
 - Số liệu phải khớp nguồn CSV/JSON và khớp giữa mọi slide (trang tóm tắt làm tròn ~2 chữ số có nghĩa, số chính xác đặt ở Phụ lục).

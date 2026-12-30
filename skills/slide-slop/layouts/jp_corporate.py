@@ -677,12 +677,29 @@ def _add_jp_textbox(
     return box
 
 
+def _strip_shape_shadow(shp) -> None:
+    """Eliminate PowerPoint's default <a:effectRef idx='2'> drop shadow on native add_shape() objects."""
+    try:
+        shp.shadow.inherit = False
+        sp = shp._element
+        style_el = sp.find(qn("p:style"))
+        if style_el is not None:
+            eff_ref = style_el.find(qn("a:effectRef"))
+            if eff_ref is not None:
+                eff_ref.set("idx", "0")
+        spPr = sp.find(qn("p:spPr"))
+        if spPr is not None and spPr.find(qn("a:effectLst")) is None:
+            etree.SubElement(spPr, qn("a:effectLst"))
+    except Exception:
+        pass
+
+
 def _add_hline(slide, left: float, top: float, width: float, color_hex: str, thickness_in: float = 0.014) -> None:
     bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(thickness_in))
     bar.fill.solid()
     bar.fill.fore_color.rgb = _rgb(color_hex)
     bar.line.fill.background()
-    bar.shadow.inherit = False
+    _strip_shape_shadow(bar)
 
 
 def _add_vline(slide, left: float, top: float, height: float, color_hex: str, thickness_in: float = 0.012) -> None:
@@ -690,7 +707,7 @@ def _add_vline(slide, left: float, top: float, height: float, color_hex: str, th
     bar.fill.solid()
     bar.fill.fore_color.rgb = _rgb(color_hex)
     bar.line.fill.background()
-    bar.shadow.inherit = False
+    _strip_shape_shadow(bar)
 
 
 def _add_flat_rect(
@@ -718,7 +735,7 @@ def _add_flat_rect(
         shp.line.width = Pt(border_pt)
     else:
         shp.line.fill.background()
-    shp.shadow.inherit = False
+    _strip_shape_shadow(shp)
     return shp
 
 
@@ -1456,7 +1473,10 @@ def _add_jp_chart(
         all_vals = [v for _, vs in series_list for v in vs]
         if "%" in unit and all_vals and min(all_vals) >= 0 and max(all_vals) <= 100:
             val_ax.minimum_scale = 0.0
-            val_ax.maximum_scale = 100.0
+            if max(all_vals) >= 40.0:
+                val_ax.maximum_scale = 100.0
+            else:
+                val_ax.maximum_scale = float(max(10.0, math.ceil(max(all_vals) * 1.28 / 5.0) * 5.0))
         elif all_vals and min(all_vals) >= 0 and xl_type != XL_CHART_TYPE.LINE_MARKERS:
             val_ax.minimum_scale = 0.0
         # Hide Y-axis clutter on clean single-series bar/column charts where direct labels carry the numbers
@@ -1948,7 +1968,7 @@ def _render_milestone_timeline(slide, sl: dict[str, Any], body: dict[str, float]
     tri.fill.solid()
     tri.fill.fore_color.rgb = _rgb(pal["accent_graphic"])
     tri.line.fill.background()
-    tri.shadow.inherit = False
+    _strip_shape_shadow(tri)
 
     n = min(6, len(milestones))
     col_w = line_w / max(1, n)
@@ -1969,7 +1989,7 @@ def _render_milestone_timeline(slide, sl: dict[str, Any], body: dict[str, float]
         oval.fill.fore_color.rgb = _rgb(pal["accent_graphic"] if is_filled else "#FFFFFF")
         oval.line.color.rgb = _rgb(pal["accent_graphic"])
         oval.line.width = Pt(3.0)
-        oval.shadow.inherit = False
+        _strip_shape_shadow(oval)
 
         # Short vertical drop tick below circle
         _add_vline(slide, cx - 0.008, axis_y + dot_d / 2.0 + 0.04, 0.20, pal["accent_graphic"], thickness_in=0.016)
@@ -2027,7 +2047,7 @@ def _render_kpi_highlights(slide, sl: dict[str, Any], body: dict[str, float], th
             oval.fill.fore_color.rgb = _rgb(fill_c)
             oval.line.color.rgb = _rgb(solid_fill if is_solid else pal["accent_graphic"])
             oval.line.width = Pt(2.75)
-            oval.shadow.inherit = False
+            _strip_shape_shadow(oval)
 
             # Label inside top of circle
             _add_jp_textbox(
@@ -2183,7 +2203,7 @@ def _render_two_col(slide, sl: dict[str, Any], body: dict[str, float], theme: di
         tri.fill.solid()
         tri.fill.fore_color.rgb = _rgb(pal["accent_graphic"])
         tri.line.fill.background()
-        tri.shadow.inherit = False
+        _strip_shape_shadow(tri)
 
     _add_jp_textbox(slide, left_x + 0.24, top + 0.22, col_w - 0.48, 0.36, l_title, theme, 15.5, pal["text_sub"], bold=True, margin_l=0.0)
     _add_jp_textbox(slide, right_x + 0.24, top + 0.22, col_w - 0.48, 0.36, r_title, theme, 15.5, pal["accent_text"] if is_as_is_to_be else pal["text"], bold=True, margin_l=0.0)
@@ -2304,7 +2324,7 @@ def _render_chevron_flow(slide, sl: dict[str, Any], body: dict[str, float], them
         chev.fill.solid()
         chev.fill.fore_color.rgb = _rgb(fill_c)
         chev.line.fill.background()
-        chev.shadow.inherit = False
+        _strip_shape_shadow(chev)
         tf = chev.text_frame
         _configure_tf(tf, margin_l=0.22, margin_r=0.20, margin_t=0.04, margin_b=0.04, anchor="middle")
         p = tf.paragraphs[0]
@@ -2542,7 +2562,7 @@ def _render_timeline_gantt(slide, sl: dict[str, Any], body: dict[str, float], th
             dm.fill.solid()
             dm.fill.fore_color.rgb = _rgb(pal["accent_graphic"])
             dm.line.fill.background()
-            dm.shadow.inherit = False
+            _strip_shape_shadow(dm)
         date_lbl = str(task.get("date_label") or "").strip()
         if date_lbl:
             lbl_x = bx + bw + 0.10
