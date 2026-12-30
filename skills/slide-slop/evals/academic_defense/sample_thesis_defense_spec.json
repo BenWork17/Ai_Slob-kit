@@ -1,0 +1,377 @@
+{
+  "style_id": "academic-defense",
+  "deck_type": "thesis_defense",
+  "aspect_ratio": "16:9",
+  "language": "vi",
+  "meta": {
+    "title": "Nhận dạng ký tự Kanji viết tay",
+    "date_stamp": "2026-12-29"
+  },
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "Nhận dạng 100 ký tự Kanji viết tay: so sánh CNN tự xây với ResNet18",
+      "index": 1
+    },
+    {
+      "layout": "toc",
+      "title": "Nội dung trình bày",
+      "bullets": [
+        "**Giới thiệu:** Bối cảnh và hai câu hỏi nghiên cứu",
+        "**Dữ liệu:** Tiêu chí lọc lớp và cách chia tập",
+        "**Phương pháp:** Quy trình, trọng số lớp, hai kiến trúc",
+        "**Kết quả:** Độ chính xác và chi phí huấn luyện",
+        "**Kết luận:** Trả lời hai câu hỏi, hướng nghiên cứu tiếp theo"
+      ],
+      "speaker_notes": "[Nói] Giới thiệu nhanh năm phần, trọng tâm là phần Kết quả.\n[Thời gian] 0:20",
+      "index": 2
+    },
+    {
+      "section": "1. Giới thiệu",
+      "layout": "hero_metric",
+      "title": "Kuzushiji-Kanji có 3,832 lớp, phân bố lệch",
+      "hero_metric": {
+        "value": "3,832",
+        "label": "lớp ký tự trong bộ Kuzushiji-Kanji (kkanji2) [2]"
+      },
+      "bullets": [
+        "**Lệch lớp:** Lớp phổ biến có hàng nghìn ảnh, nhiều lớp hiếm chỉ có vài ảnh, nên mô hình dễ thiên về lớp phổ biến",
+        "**Nét tương tự:** Chữ viết liền nét, nhiều chữ chỉ khác nhau vài nét nhỏ"
+      ],
+      "source_citation": "Báo cáo, mục 1 và 4",
+      "speaker_notes": "[Nói] Bài toán khó ở hai điểm: số lớp rất lớn và số ảnh giữa các lớp rất lệch. Vì vậy đề tài phải chọn phạm vi trước.\n[Thời gian] 1:00\n[Nguồn số liệu]\n3,832 | số lớp của bộ gốc | chỉ trích dẫn | Báo cáo, mục 1",
+      "index": 3,
+      "composition": "spotlight"
+    },
+    {
+      "section": "1. Giới thiệu",
+      "layout": "cards",
+      "title": "Hai câu hỏi nghiên cứu",
+      "bullets": [
+        "**Câu hỏi 1:** Mạng CNN tự xây đạt độ chính xác thế nào so với ResNet18 [1], trên cùng tập kiểm thử?",
+        "**Câu hỏi 2:** Chi phí huấn luyện của hai mô hình chênh lệch bao nhiêu, tính bằng số tham số và thời gian?"
+      ],
+      "callout": "Phạm vi: 100 lớp có từ 140 ảnh trở lên",
+      "speaker_notes": "[Nói] Hai câu hỏi này sẽ được trả lời lại ở slide Kết luận.\n[Thời gian] 0:45\n[Nguồn số liệu]\n140 | số ảnh tối thiểu mỗi lớp | chỉ trích dẫn | Báo cáo, mục 2",
+      "index": 4,
+      "composition": "pillars"
+    },
+    {
+      "section": "2. Dữ liệu",
+      "layout": "table",
+      "title": "Dữ liệu sau khi lọc còn 100 lớp, 29,365 ảnh",
+      "table": {
+        "headers": [
+          "Mục",
+          "Giá trị"
+        ],
+        "rows": [
+          [
+            "Điều kiện giữ lớp",
+            "Từ 140 ảnh trở lên"
+          ],
+          [
+            "Quy mô",
+            "100 lớp, 29,365 ảnh"
+          ],
+          [
+            "Cách chia",
+            "70% huấn luyện, 15% kiểm định, 15% kiểm thử"
+          ],
+          [
+            "Ảnh đầu vào",
+            "Ảnh xám 96x96, chuẩn hóa về [-1, 1]"
+          ]
+        ]
+      },
+      "bullets": [
+        "**Lý do lọc:** Phù hợp năng lực tính toán, mỗi lớp có đủ ảnh để học",
+        "**Cách chia:** Giữ nguyên tỷ lệ lớp ở cả ba tập"
+      ],
+      "source_citation": "Báo cáo, mục 2 và 4",
+      "speaker_notes": "[Nói] Ba tập có cùng tỷ lệ lớp, nên điểm trên tập kiểm thử không bị lệch do cách chia.\n[Thời gian] 1:00\n[Nguồn số liệu]\n29,365 | tổng số ảnh sau khi lọc | chỉ trích dẫn | Báo cáo, mục 2",
+      "index": 5,
+      "composition": "bento"
+    },
+    {
+      "section": "3. Phương pháp",
+      "layout": "diagram_pipeline",
+      "title": "Hai mô hình dùng chung một quy trình",
+      "stages": [
+        {
+          "name": "Lọc lớp",
+          "detail": "Từ 140 ảnh"
+        },
+        {
+          "name": "Chuẩn hóa",
+          "detail": "Ảnh xám 96x96"
+        },
+        {
+          "name": "Tăng cường",
+          "detail": "Xoay, dịch, co giãn, kéo xiên"
+        },
+        {
+          "name": "Huấn luyện",
+          "detail": "CNN và ResNet18",
+          "highlight": true
+        },
+        {
+          "name": "Đánh giá",
+          "detail": "Tập kiểm thử"
+        }
+      ],
+      "bullets": [
+        "**Điều kiện so sánh:** Chỉ kiến trúc mạng khác nhau",
+        "**Tăng cường dữ liệu:** Mô phỏng biến thể tự nhiên của chữ viết tay"
+      ],
+      "source_citation": "Báo cáo, mục 2, 3 và 4",
+      "evidence_state": "OBSERVED",
+      "speaker_notes": "[Nói] Bước được tô đậm là nơi hai mô hình khác nhau, các bước còn lại giống hệt.\n[Thời gian] 1:15",
+      "index": 6,
+      "composition": "full"
+    },
+    {
+      "section": "3. Phương pháp",
+      "layout": "two_col",
+      "title": "Trọng số lớp tỷ lệ nghịch với số ảnh",
+      "math_latex": "w_c = \\frac{N}{K \\, n_c}",
+      "bullets": [
+        "**Cách đọc:** Lớp càng ít ảnh thì trọng số càng lớn",
+        "**Mục đích:** Không có trọng số lớp, mô hình thiên về lớp phổ biến và nhận dạng kém lớp hiếm"
+      ],
+      "source_citation": "Báo cáo, mục 3 và 4",
+      "speaker_notes": "[Nói] Công thức này làm cho lớp hiếm không bị bỏ qua khi học.\n[Thời gian] 1:15",
+      "index": 7,
+      "composition": "anatomy",
+      "symbols": [
+        {
+          "symbol": "w_c",
+          "meaning": "trọng số của lớp $c$ trong hàm mất mát"
+        },
+        {
+          "symbol": "n_c",
+          "meaning": "số ảnh của lớp $c$"
+        },
+        {
+          "symbol": "N",
+          "meaning": "tổng số ảnh huấn luyện"
+        },
+        {
+          "symbol": "K",
+          "meaning": "số lớp"
+        }
+      ]
+    },
+    {
+      "section": "3. Phương pháp",
+      "layout": "two_col",
+      "title": "Hai kiến trúc được so sánh",
+      "columns": [
+        {
+          "title": "CNN tự xây",
+          "bullets": [
+            "4 khối tích chập",
+            "Batch Normalization và Dropout",
+            "3,326,532 tham số"
+          ]
+        },
+        {
+          "title": "ResNet18",
+          "bullets": [
+            "Huấn luyện từ đầu",
+            "Lớp đầu nhận ảnh 1 kênh, lớp cuối có 100 đầu ra",
+            "11,229,732 tham số"
+          ]
+        }
+      ],
+      "callout": "Cùng AdamW, tốc độ học 3 × 10⁻⁴, dừng sớm theo macro F1",
+      "source_citation": "Báo cáo, mục 3 và Bảng 4",
+      "speaker_notes": "[Nói] Phần tự làm là mạng CNN và quy trình; ResNet18 là kiến trúc có sẵn được chỉnh lớp đầu và lớp cuối.\n[Thời gian] 1:00",
+      "index": 8,
+      "composition": "versus"
+    },
+    {
+      "section": "4. Kết quả",
+      "layout": "table",
+      "title_kind": "action_title",
+      "title": "ResNet18 cao hơn CNN 0.21 điểm phần trăm accuracy",
+      "table": {
+        "headers": [
+          "Độ đo",
+          "CNN",
+          "ResNet18"
+        ],
+        "rows": [
+          [
+            "Test loss (thấp hơn là tốt)",
+            "0.0597",
+            "0.0556"
+          ],
+          [
+            "Accuracy (%)",
+            "98.52",
+            "98.73"
+          ],
+          [
+            "Precision (%)",
+            "98.39",
+            "98.64"
+          ],
+          [
+            "Recall (%)",
+            "98.26",
+            "98.45"
+          ],
+          [
+            "Macro F1 (%)",
+            "98.29",
+            "98.52"
+          ]
+        ],
+        "highlight_rows": [
+          1
+        ],
+        "bold_cells": [
+          [
+            0,
+            2
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            4,
+            2
+          ]
+        ]
+      },
+      "bullets": [
+        "**Kết quả:** ResNet18 tốt hơn ở cả năm độ đo, chênh lệch nhỏ",
+        "**Giải thích:** Đường nối tắt giúp gradient truyền tốt hơn, huấn luyện ổn định hơn"
+      ],
+      "source_citation": "Báo cáo, Bảng 3 (tập kiểm thử, 100 lớp) và mục 4",
+      "speaker_notes": "[Nói] Nhìn hàng accuracy: hai mô hình rất gần nhau. Vậy cái giá của phần hơn đó là gì? Sang slide sau.\n[Thời gian] 1:30\n[Nguồn số liệu]\n98.52 và 98.73 | accuracy, tập kiểm thử | chỉ trích dẫn | Báo cáo, Bảng 3\n0.21 điểm phần trăm | hiệu tuyệt đối | tự tính: 98.73 - 98.52 | từ Bảng 3",
+      "index": 9,
+      "composition": "spotlight"
+    },
+    {
+      "section": "4. Kết quả",
+      "layout": "metric_chart",
+      "title_kind": "action_title",
+      "title": "Thời gian huấn luyện của ResNet18 gấp khoảng 5 lần CNN",
+      "chart": {
+        "type": "column",
+        "labels": [
+          "CNN",
+          "ResNet18"
+        ],
+        "values": [
+          8.5,
+          44
+        ],
+        "unit": "Thời gian huấn luyện (phút)",
+        "better": "down",
+        "highlight": "ResNet18"
+      },
+      "hero_metric": {
+        "value": "≈ 5 lần",
+        "label": "44 phút so với 8.5 phút"
+      },
+      "bullets": [
+        "**Giải thích:** Nhiều tham số hơn (11,229,732 so với 3,326,532) và nhiều epoch hơn (35 so với 31)",
+        "**Hàm ý:** Accuracy cao hơn đi kèm chi phí huấn luyện lớn hơn"
+      ],
+      "source_citation": "Tính từ Báo cáo, Bảng 4",
+      "speaker_notes": "[Nói] Đây là câu trả lời cho câu hỏi 2.\n[Thời gian] 1:30\n[Nguồn số liệu]\n8.5 và 44 | phút huấn luyện | chỉ trích dẫn | Báo cáo, Bảng 4\n5 lần | tỷ số | tự tính: 44 / 8.5 = 5.18 | từ Bảng 4",
+      "index": 10,
+      "composition": "bento"
+    },
+    {
+      "section": "5. Kết luận",
+      "layout": "qa",
+      "title": "Trả lời hai câu hỏi nghiên cứu",
+      "bullets": [
+        "**Câu hỏi 1:** Macro F1 của CNN là 98.29, của ResNet18 là 98.52, trên 100 lớp",
+        "**Câu hỏi 2:** ResNet18 cần khoảng 5 lần thời gian huấn luyện và hơn 3 lần số tham số"
+      ],
+      "callout": "Hướng tiếp theo: thêm số lớp, thử EfficientNet và Vision Transformer",
+      "source_citation": "Báo cáo, Bảng 3 và Bảng 4",
+      "speaker_notes": "[Nói] Dừng ở slide này trong lúc hỏi đáp.\n[Thời gian] 1:00\n[Nguồn số liệu]\n3 lần | tỷ số | tự tính: 11,229,732 / 3,326,532 = 3.38 | từ Bảng 4",
+      "index": 11,
+      "composition": "ledger"
+    },
+    {
+      "section": "Tài liệu tham khảo",
+      "layout": "references",
+      "title": "Tài liệu tham khảo",
+      "bullets": [
+        "[1] K. He, X. Zhang, S. Ren, and J. Sun, “Deep Residual Learning for Image Recognition,” IEEE CVPR, 2016.",
+        "[2] T. Clanuwat, M. Bober-Irizar, A. Kitamoto, A. Lamb, K. Yamamoto, and D. Ha, “Deep Learning for Classical Japanese Literature,” arXiv preprint arXiv:1812.01718, 2018."
+      ],
+      "index": 12
+    },
+    {
+      "section": "Phụ lục A",
+      "is_appendix": true,
+      "layout": "qa",
+      "title": "Câu hỏi hội đồng có thể hỏi",
+      "bullets": [
+        "**Vì sao chỉ dùng 100 lớp?** Chỉ các lớp có từ 140 ảnh trở lên được giữ lại (mục 2)",
+        "**Vì sao xem macro F1?** Dữ liệu lệch lớp; macro F1 tính các lớp như nhau (mục 4)",
+        "**So với nghiên cứu khác thì sao?** Có một kết quả để đối chiếu, nhưng khác số lớp (Phụ lục B)"
+      ],
+      "source_citation": "Báo cáo, mục 2 và 4",
+      "index": 13
+    },
+    {
+      "section": "Phụ lục B",
+      "is_appendix": true,
+      "layout": "table",
+      "title": "Đối chiếu với một nghiên cứu trước",
+      "table": {
+        "headers": [
+          "Độ đo",
+          "ResNet18 của đề tài",
+          "ResNet18, nghiên cứu trước"
+        ],
+        "rows": [
+          [
+            "Test loss",
+            "0.0556",
+            "0.0672"
+          ],
+          [
+            "Accuracy (%)",
+            "98.73",
+            "98.27"
+          ],
+          [
+            "Macro F1 (%)",
+            "98.52",
+            "98.07"
+          ],
+          [
+            "Số lớp",
+            "100",
+            "92"
+          ]
+        ],
+        "highlight_rows": [
+          3
+        ]
+      },
+      "callout": "Khác số lớp nên không so trực tiếp được",
+      "source_citation": "Báo cáo, Bảng 5",
+      "index": 14
+    }
+  ]
+}

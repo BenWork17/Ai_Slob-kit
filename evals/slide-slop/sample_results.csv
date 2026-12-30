@@ -1,0 +1,10 @@
+metric,unit,better,CNN,ResNet18,ResNet18 (nghiên cứu trước)
+Test loss,,down,0.0597,0.0556,0.0672
+Accuracy,%,up,98.52,98.73,98.27
+Precision,%,up,98.39,98.64,
+Recall,%,up,98.26,98.45,
+Macro F1,%,up,98.29,98.52,98.07
+Số tham số,,down,3326532,11229732,
+Thời gian huấn luyện,phút,down,8.5,44,
+Số epoch đã chạy,epoch,,31,35,
+Số lớp,lớp,,100,100,92

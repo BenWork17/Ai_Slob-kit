@@ -1,0 +1,287 @@
+{
+  "style_id": "academic-defense",
+  "deck_type": "research_talk",
+  "aspect_ratio": "16:9",
+  "language": "en",
+  "meta": {
+    "title": "Handwritten Kanji recognition",
+    "date_stamp": "2026-12-29"
+  },
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "A small CNN and ResNet18 on 100 handwritten Kanji classes",
+      "subtitle": "A comparison of accuracy and training cost on Kuzushiji-Kanji",
+      "index": 1
+    },
+    {
+      "section": "Introduction",
+      "layout": "two_col",
+      "title": "Kuzushiji-Kanji is large and unbalanced",
+      "hero_metric": {
+        "value": "3,832",
+        "label": "classes in the full dataset [2]"
+      },
+      "bullets": [
+        "**Imbalance:** Frequent classes have thousands of images, many rare ones only a few, so a model leans toward the frequent classes",
+        "**Look-alikes:** Characters are written in connected strokes, and many differ by a few small strokes"
+      ],
+      "source_citation": "Paper, Section 1",
+      "speaker_notes": "[Nói] Two difficulties: many classes, and few images for most of them.\n[Thời gian] 1:00\n[Nguồn số liệu]\n3,832 | classes in the full dataset | cited | Paper, Section 1",
+      "index": 2,
+      "composition": "spotlight"
+    },
+    {
+      "section": "Introduction",
+      "layout": "cards",
+      "title": "Contributions of this work",
+      "bullets": [
+        "**Comparison:** A custom CNN and ResNet18 [1], same data and same training setup",
+        "**Cost:** Parameters and training time reported next to accuracy",
+        "**Scope:** Classes with at least 140 images, 100 in total"
+      ],
+      "speaker_notes": "[Nói] Accuracy alone hides the price of the larger model.\n[Thời gian] 1:00\n[Nguồn số liệu]\n140 | minimum images per class | cited | Paper, Section 2",
+      "index": 3,
+      "composition": "pillars",
+      "emphasis": 1
+    },
+    {
+      "section": "Method",
+      "layout": "diagram_pipeline",
+      "title": "One pipeline, two models",
+      "stages": [
+        {
+          "name": "Filter",
+          "detail": "At least 140 images"
+        },
+        {
+          "name": "Resize",
+          "detail": "Grayscale, 96x96"
+        },
+        {
+          "name": "Augment",
+          "detail": "Rotate, shift, scale, shear"
+        },
+        {
+          "name": "Train",
+          "detail": "CNN or ResNet18",
+          "highlight": true
+        },
+        {
+          "name": "Test",
+          "detail": "Held-out 15%"
+        }
+      ],
+      "bullets": [
+        "**Fair comparison:** Same data, same training setup, same test set",
+        "**Stopping rule:** Early stopping on validation macro F1"
+      ],
+      "source_citation": "Paper, Sections 2 and 3",
+      "evidence_state": "OBSERVED",
+      "speaker_notes": "[Nói] Only the highlighted step changes between the two models.\n[Thời gian] 1:15",
+      "index": 4,
+      "composition": "full"
+    },
+    {
+      "section": "Method",
+      "layout": "two_col",
+      "title": "Class weights are inverse to class size",
+      "math_latex": "w_c = \\frac{N}{K \\, n_c}",
+      "bullets": [
+        "**Reading:** The fewer images a class has, the larger its weight",
+        "**Purpose:** Without weights the model leans toward frequent classes"
+      ],
+      "source_citation": "Paper, Sections 3 and 4",
+      "speaker_notes": "[Nói] The weight is applied inside the cross-entropy loss.\n[Thời gian] 1:00",
+      "index": 5,
+      "composition": "blackboard",
+      "symbols": [
+        {
+          "symbol": "w_c",
+          "meaning": "weight of class $c$ in the loss"
+        },
+        {
+          "symbol": "n_c",
+          "meaning": "training images of class $c$"
+        },
+        {
+          "symbol": "N",
+          "meaning": "all training images"
+        },
+        {
+          "symbol": "K",
+          "meaning": "number of classes"
+        }
+      ]
+    },
+    {
+      "section": "Results",
+      "layout": "table",
+      "title_kind": "action_title",
+      "title": "ResNet18 is 0.21 points higher in accuracy",
+      "table": {
+        "headers": [
+          "Metric",
+          "CNN",
+          "ResNet18"
+        ],
+        "rows": [
+          [
+            "Test loss ↓",
+            "0.0597",
+            "0.0556"
+          ],
+          [
+            "Accuracy (%) ↑",
+            "98.52",
+            "98.73"
+          ],
+          [
+            "Precision (%) ↑",
+            "98.39",
+            "98.64"
+          ],
+          [
+            "Recall (%) ↑",
+            "98.26",
+            "98.45"
+          ],
+          [
+            "Macro F1 (%) ↑",
+            "98.29",
+            "98.52"
+          ]
+        ],
+        "highlight_rows": [
+          1
+        ],
+        "bold_cells": [
+          [
+            0,
+            2
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            4,
+            2
+          ]
+        ]
+      },
+      "bullets": [
+        "**Result:** ResNet18 is ahead on all five metrics, by a small margin",
+        "**Explanation:** Residual connections help the gradient flow and keep training stable"
+      ],
+      "source_citation": "Paper, Table 3 (test set, 100 classes) and Section 4",
+      "speaker_notes": "[Nói] The two columns are close on every row.\n[Thời gian] 1:30\n[Nguồn số liệu]\n0.21 points | absolute difference | computed: 98.73 - 98.52 | from Table 3",
+      "index": 6,
+      "composition": "margin"
+    },
+    {
+      "section": "Results",
+      "layout": "chart",
+      "title_kind": "action_title",
+      "title": "ResNet18 has over three times as many parameters",
+      "chart": {
+        "type": "bar",
+        "labels": [
+          "CNN",
+          "ResNet18"
+        ],
+        "values": [
+          3326532,
+          11229732
+        ],
+        "unit": "Trainable parameters",
+        "better": "down",
+        "highlight": "ResNet18"
+      },
+      "bullets": [
+        "**Parameters:** 3,326,532 for the CNN, 11,229,732 for ResNet18",
+        "**Training time:** 8.5 against 44 minutes, 31 against 35 epochs",
+        "**Implication:** ResNet18 is slightly more accurate, at a much higher training cost"
+      ],
+      "source_citation": "Paper, Table 4",
+      "speaker_notes": "[Nói] This is the price of the extra accuracy.\n[Thời gian] 1:15\n[Nguồn số liệu]\n3 times | ratio | computed: 11,229,732 / 3,326,532 = 3.38 | from Table 4",
+      "index": 7,
+      "composition": "bento"
+    },
+    {
+      "section": "Conclusion",
+      "layout": "bullets",
+      "title": "Conclusion",
+      "bullets": [
+        "**Accuracy:** 98.52 against 98.73, on the same test set",
+        "**Cost:** 3,326,532 against 11,229,732 parameters, 8.5 against 44 minutes",
+        "**Remaining errors:** Mostly between characters with similar strokes",
+        "**Next:** More classes, EfficientNet, Vision Transformers, mobile devices"
+      ],
+      "source_citation": "Paper, Tables 3 and 4",
+      "speaker_notes": "[Nói] Keep this slide on screen during questions.\n[Thời gian] 1:00\n[Nguồn số liệu]\n98.52 and 98.73 | accuracy, test set | cited | Paper, Table 3",
+      "index": 8,
+      "composition": "statement",
+      "callout": "A small CNN comes **within 0.21 points** of ResNet18 on 100 classes"
+    },
+    {
+      "section": "References",
+      "layout": "references",
+      "title": "References",
+      "bullets": [
+        "[1] K. He, X. Zhang, S. Ren, and J. Sun, “Deep Residual Learning for Image Recognition,” IEEE CVPR, 2016.",
+        "[2] T. Clanuwat, M. Bober-Irizar, A. Kitamoto, A. Lamb, K. Yamamoto, and D. Ha, “Deep Learning for Classical Japanese Literature,” arXiv preprint arXiv:1812.01718, 2018."
+      ],
+      "index": 9
+    },
+    {
+      "section": "Backup",
+      "is_appendix": true,
+      "layout": "table",
+      "title": "Against a previous study with fewer classes",
+      "table": {
+        "headers": [
+          "Metric",
+          "This work, ResNet18",
+          "Previous study, ResNet18"
+        ],
+        "rows": [
+          [
+            "Test loss",
+            "0.0556",
+            "0.0672"
+          ],
+          [
+            "Accuracy (%)",
+            "98.73",
+            "98.27"
+          ],
+          [
+            "Macro F1 (%)",
+            "98.52",
+            "98.07"
+          ],
+          [
+            "Classes",
+            "100",
+            "92"
+          ]
+        ],
+        "highlight_rows": [
+          3
+        ]
+      },
+      "callout": "Different class counts: not a direct comparison",
+      "source_citation": "Paper, Table 5",
+      "index": 10
+    }
+  ]
+}

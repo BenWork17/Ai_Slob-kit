@@ -1,0 +1,355 @@
+{
+  "style_id": "academic-defense",
+  "aspect_ratio": "16:9",
+  "language": "vi",
+  "meta": {
+    "title": "Slide cài sẵn lỗi",
+    "date_stamp": "2026-12-29"
+  },
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "Slide cài sẵn lỗi: số liệu trong file này là giả",
+      "index": 1
+    },
+    {
+      "layout": "bullets",
+      "title": "LaTeX thô \\alpha trong tiêu đề",
+      "bullets": [
+        "\\frac{a}{b} gõ như chữ"
+      ],
+      "lead_message": "Trường của style khác",
+      "index": 2
+    },
+    {
+      "layout": "bullets",
+      "title": "Quá nhiều chữ",
+      "bullets": [
+        "chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ",
+        "chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ",
+        "chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ",
+        "chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ",
+        "chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ",
+        "chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ chữ"
+      ],
+      "index": 3
+    },
+    {
+      "layout": "table",
+      "title": "Bảng quá lớn, thiếu nguồn",
+      "table": {
+        "headers": [
+          "A",
+          "B"
+        ],
+        "rows": [
+          [
+            "0",
+            "1.0"
+          ],
+          [
+            "1",
+            "1.0"
+          ],
+          [
+            "2",
+            "1.0"
+          ],
+          [
+            "3",
+            "1.0"
+          ],
+          [
+            "4",
+            "1.0"
+          ],
+          [
+            "5",
+            "1.0"
+          ],
+          [
+            "6",
+            "1.0"
+          ],
+          [
+            "7",
+            "1.0"
+          ],
+          [
+            "8",
+            "1.0"
+          ],
+          [
+            "9",
+            "1.0"
+          ],
+          [
+            "10",
+            "1.0"
+          ],
+          [
+            "11",
+            "1.0"
+          ],
+          [
+            "12",
+            "1.0"
+          ],
+          [
+            "13",
+            "1.0"
+          ],
+          [
+            "14",
+            "1.0"
+          ],
+          [
+            "15",
+            "1.0"
+          ],
+          [
+            "16",
+            "1.0"
+          ],
+          [
+            "17",
+            "1.0"
+          ],
+          [
+            "18",
+            "1.0"
+          ],
+          [
+            "19",
+            "1.0"
+          ],
+          [
+            "20",
+            "1.0"
+          ],
+          [
+            "21",
+            "1.0"
+          ],
+          [
+            "22",
+            "1.0"
+          ],
+          [
+            "23",
+            "1.0"
+          ],
+          [
+            "24",
+            "1.0"
+          ],
+          [
+            "25",
+            "1.0"
+          ],
+          [
+            "26",
+            "1.0"
+          ],
+          [
+            "27",
+            "1.0"
+          ],
+          [
+            "28",
+            "1.0"
+          ],
+          [
+            "29",
+            "1.0"
+          ]
+        ]
+      },
+      "index": 4
+    },
+    {
+      "layout": "table",
+      "title": "Bảng lệch cột",
+      "table": {
+        "headers": [
+          "A",
+          "B"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "highlight_rows": [
+          9
+        ]
+      },
+      "source_citation": "Bảng 1",
+      "index": 5
+    },
+    {
+      "layout": "chart",
+      "title": "Biểu đồ có chữ thay cho số",
+      "chart": {
+        "labels": [
+          "A",
+          "B"
+        ],
+        "values": [
+          "98.5",
+          "97"
+        ]
+      },
+      "source_citation": "Bảng 1",
+      "index": 6
+    },
+    {
+      "layout": "chart",
+      "title": "Cột gần bằng nhau, thiếu tên độ đo",
+      "chart": {
+        "type": "column",
+        "labels": [
+          "A",
+          "B"
+        ],
+        "values": [
+          98.5,
+          98.7
+        ]
+      },
+      "source_citation": "Bảng 1",
+      "index": 7
+    },
+    {
+      "layout": "two_col",
+      "title": "Công thức quá dài, thiếu nguồn",
+      "math_latex": "y = a_{1} x_{1} + a_{2} x_{2} + a_{3} x_{3} + a_{4} x_{4} + a_{5} x_{5} + a_{6} x_{6} + a_{7} x_{7} + a_{8} x_{8} + a_{9} x_{9} + a_{10} x_{10} + a_{11} x_{11} + a_{12} x_{12} + a_{13} x_{13} + a_{14} x_{14} + a_{15} x_{15} + a_{16} x_{16} + a_{17} x_{17} + a_{18} x_{18} + a_{19} x_{19} + a_{20} x_{20} + a_{21} x_{21} + a_{22} x_{22} + a_{23} x_{23} + a_{24} x_{24} + a_{25} x_{25} + a_{26} x_{26} + a_{27} x_{27} + a_{28} x_{28} + a_{29} x_{29} + a_{30} x_{30} + a_{31} x_{31} + a_{32} x_{32} + a_{33} x_{33} + a_{34} x_{34} + a_{35} x_{35} + a_{36} x_{36} + a_{37} x_{37} + a_{38} x_{38} + a_{39} x_{39} + a_{40} x_{40} + a_{41} x_{41} + a_{42} x_{42} + a_{43} x_{43} + a_{44} x_{44} + a_{45} x_{45} + a_{46} x_{46} + a_{47} x_{47} + a_{48} x_{48} + a_{49} x_{49} + a_{50} x_{50} + a_{51} x_{51} + a_{52} x_{52} + a_{53} x_{53} + a_{54} x_{54} + a_{55} x_{55} + a_{56} x_{56} + a_{57} x_{57} + a_{58} x_{58} + a_{59} x_{59}",
+      "index": 8
+    },
+    {
+      "layout": "two_col",
+      "title": "Lệnh LaTeX không hỗ trợ",
+      "math_latex": "\\newcommand{\\x}{y} \\x",
+      "source_citation": "Công thức 1",
+      "index": 9
+    },
+    {
+      "layout": "two_col",
+      "title": "Ba hình trên một slide",
+      "images": [
+        {
+          "path": "khong_co.png",
+          "caption": "Hình 1"
+        },
+        {
+          "path": "khong_co.png"
+        },
+        {
+          "path": "khong_co.png"
+        }
+      ],
+      "source_citation": "Hình 1",
+      "index": 10
+    },
+    {
+      "layout": "cards",
+      "title": "Thẻ không có nhãn",
+      "bullets": [
+        "Ý thứ nhất",
+        "Ý thứ hai theo [9]"
+      ],
+      "index": 11
+    },
+    {
+      "layout": "two_col",
+      "title": "Slide chỉ có tiêu đề",
+      "columns": [
+        {
+          "title": "Chỉ một khối",
+          "bullets": [
+            "a"
+          ]
+        }
+      ],
+      "index": 12
+    },
+    {
+      "layout": "table",
+      "title": "Bảng nhỏ, không giải thích",
+      "table": {
+        "headers": [
+          "A",
+          "B"
+        ],
+        "rows": [
+          [
+            "x",
+            "1.0"
+          ]
+        ]
+      },
+      "source_citation": "Bảng 1 trong [7]",
+      "index": 13
+    },
+    {
+      "layout": "milestone_timeline",
+      "title": "Chỉ có một mốc",
+      "milestones": [
+        {
+          "date": "2026",
+          "title": "A"
+        }
+      ],
+      "bullets": [
+        "Một ý"
+      ],
+      "index": 14
+    },
+    {
+      "layout": "bullets",
+      "title": "Mấu chốt là gì?",
+      "bullets": [
+        "Ý thứ nhất",
+        "Ý thứ hai"
+      ],
+      "index": 15
+    },
+    {
+      "layout": "references",
+      "title": "Tài liệu tham khảo",
+      "bullets": [
+        "[1] Tài liệu không được trích ở đâu cả."
+      ],
+      "index": 16
+    },
+    {
+      "layout": "chart",
+      "title": "Tiêu đề chủ đề này dài hơn năm mươi ký tự nên phải bị báo",
+      "subtitle": "Câu dẫn này cũng quá dài, vì nó cố nhét nhiều điều kiện đo vào một dòng duy nhất dưới tiêu đề",
+      "chart": {
+        "type": "scatter",
+        "unit": "Loss",
+        "x_log": true,
+        "series": [
+          {
+            "name": "A",
+            "x": [
+              1,
+              10,
+              null
+            ],
+            "y": [
+              3,
+              2,
+              1
+            ]
+          }
+        ]
+      },
+      "bullets": [
+        "Một ý"
+      ],
+      "index": 17
+    }
+  ]
+}

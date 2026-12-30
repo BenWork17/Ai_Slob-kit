@@ -1,0 +1,277 @@
+{
+  "style_id": "academic-defense",
+  "deck_type": "paper_review",
+  "aspect_ratio": "16:9",
+  "language": "vi",
+  "meta": {
+    "title": "Đọc bài: Training Compute-Optimal Large Language Models",
+    "date_stamp": "2026-12-29"
+  },
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "Training Compute-Optimal Large Language Models",
+      "subtitle": "Hoffmann và cộng sự, arXiv:2203.15556, 2022",
+      "index": 1
+    },
+    {
+      "section": "1. Giới thiệu",
+      "layout": "cards",
+      "title": "Tóm tắt nghiên cứu",
+      "bullets": [
+        "**Vấn đề:** Các mô hình lớn chỉ tăng số tham số, gần như không tăng dữ liệu huấn luyện",
+        "**Phương pháp:** Huấn luyện hơn 400 mô hình, ước lượng tỷ lệ tốt nhất giữa tham số và token bằng ba cách",
+        "**Kết quả chính:** Khi ngân sách tăng, nên tăng tham số và token gần như bằng nhau"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], tóm tắt, mục 3.4 và 5",
+      "speaker_notes": "[Nói] Theo các tác giả, những mô hình lớn lúc đó được huấn luyện với ít dữ liệu hơn mức tối ưu.\n[Thời gian] 1:30\n[Nguồn số liệu]\n400 | số mô hình đã huấn luyện, bài ghi \"over 400\" | chỉ trích dẫn | [1], tóm tắt",
+      "index": 2,
+      "composition": "ledger"
+    },
+    {
+      "section": "1. Giới thiệu",
+      "layout": "table",
+      "title": "Tham số tăng nhanh, số token gần như không đổi",
+      "table": {
+        "headers": [
+          "Mô hình",
+          "Tham số (tỷ)",
+          "Token huấn luyện (tỷ)"
+        ],
+        "rows": [
+          [
+            "LaMDA",
+            "137",
+            "168"
+          ],
+          [
+            "GPT-3",
+            "175",
+            "300"
+          ],
+          [
+            "Jurassic",
+            "178",
+            "300"
+          ],
+          [
+            "Gopher",
+            "280",
+            "300"
+          ],
+          [
+            "MT-NLG",
+            "530",
+            "270"
+          ],
+          [
+            "Chinchilla",
+            "70",
+            "1,400"
+          ]
+        ],
+        "highlight_rows": [
+          5
+        ]
+      },
+      "bullets": [
+        "**Hàm ý:** Cùng ngân sách đó có thể tạo ra mô hình tốt hơn",
+        "**So sánh:** Chinchilla có ít tham số nhất và nhiều token huấn luyện nhất"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], Table 1 và mục 5",
+      "speaker_notes": "[Nói] Nhìn cột phải: năm mô hình đầu đều quanh 300 tỷ token. Hàng cuối là mô hình của bài này.\n[Thời gian] 1:30\n[Nguồn số liệu]\n1,400 tỷ | token huấn luyện Chinchilla | đổi đơn vị từ \"1.4 Trillion\" | [1], Table 1",
+      "index": 3,
+      "composition": "margin"
+    },
+    {
+      "section": "2. Phương pháp",
+      "layout": "diagram_pipeline",
+      "title": "Quy trình: ước lượng, dự đoán, kiểm chứng",
+      "stages": [
+        {
+          "name": "Thử nghiệm",
+          "detail": "Hơn 400 mô hình nhỏ"
+        },
+        {
+          "name": "Ước lượng",
+          "detail": "Ba cách khác nhau"
+        },
+        {
+          "name": "Dự đoán",
+          "detail": "Cỡ tốt nhất cho ngân sách của Gopher"
+        },
+        {
+          "name": "Kiểm chứng",
+          "detail": "Huấn luyện Chinchilla",
+          "highlight": true
+        }
+      ],
+      "bullets": [
+        "**Dự đoán:** 40 đến 70 tỷ tham số, các tác giả chọn 70 tỷ",
+        "**Thứ tự:** Dự đoán được đưa ra trước khi huấn luyện mô hình lớn"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], mục 3 và 4",
+      "evidence_state": "OBSERVED",
+      "speaker_notes": "[Nói] Các tác giả dự đoán trước, sau đó mới huấn luyện mô hình lớn để kiểm chứng.\n[Thời gian] 1:30\n[Nguồn số liệu]\n40 đến 70 tỷ | khoảng dự đoán | chỉ trích dẫn | [1], mục 4",
+      "index": 4,
+      "composition": "full"
+    },
+    {
+      "section": "2. Phương pháp",
+      "layout": "two_col",
+      "title": "Phương pháp 3 tách loss thành ba phần",
+      "math_latex": "\\hat{L}(N, D) = E + \\frac{A}{N^{\\alpha}} + \\frac{B}{D^{\\beta}}",
+      "bullets": [
+        "**Cách đọc:** Loss gồm phần không giảm được, phần do mô hình nhỏ và phần do thiếu dữ liệu",
+        "**Hàm ý:** $L(N, D)$ giảm khi tăng $N$ hoặc $D$, nên cần phân bổ ngân sách"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], công thức (2)",
+      "speaker_notes": "[Nói] Tăng N hay tăng D đều giảm loss. Câu hỏi là chia ngân sách cho bên nào.\n[Thời gian] 2:00",
+      "index": 5,
+      "composition": "blackboard",
+      "symbols": [
+        {
+          "symbol": "E",
+          "meaning": "phần không thể giảm, do bản thân ngôn ngữ"
+        },
+        {
+          "symbol": "N",
+          "meaning": "số tham số: mô hình hữu hạn tạo ra phần $A/N^{\\alpha}$"
+        },
+        {
+          "symbol": "D",
+          "meaning": "số token huấn luyện: dữ liệu hữu hạn tạo ra phần $B/D^{\\beta}$"
+        }
+      ]
+    },
+    {
+      "section": "3. Kết quả",
+      "layout": "table",
+      "title_kind": "action_title",
+      "title": "Ba phương pháp cho số mũ gần 0.5, khác Kaplan [2]",
+      "table": {
+        "headers": [
+          "Cách ước lượng",
+          "Số mũ của tham số",
+          "Số mũ của token"
+        ],
+        "rows": [
+          [
+            "1. Cực tiểu trên đường huấn luyện",
+            "0.50",
+            "0.50"
+          ],
+          [
+            "2. Cùng ngân sách FLOPs",
+            "0.49",
+            "0.51"
+          ],
+          [
+            "3. Khớp hàm loss",
+            "0.46",
+            "0.54"
+          ],
+          [
+            "Kaplan và cộng sự [2]",
+            "0.73",
+            "0.27"
+          ]
+        ],
+        "highlight_rows": [
+          3
+        ]
+      },
+      "bullets": [
+        "**Kết quả:** Ngân sách tăng thì tham số và token tăng như nhau",
+        "**Giải thích của tác giả:** Kaplan dùng cùng một lịch học cho mọi mô hình, nên đánh giá thấp mô hình học ít token"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], mục 2 và Table 2",
+      "speaker_notes": "[Nói] Hàng cuối là kết luận cũ: dồn phần lớn ngân sách cho kích thước mô hình.\n[Thời gian] 1:45\n[Nguồn số liệu]\n0.73 và 0.27 | số mũ theo Kaplan và cộng sự | [2], dẫn lại trong [1], Table 2",
+      "index": 6,
+      "composition": "bento"
+    },
+    {
+      "section": "3. Kết quả",
+      "layout": "chart",
+      "title_kind": "action_title",
+      "title": "Chinchilla cao hơn Gopher 7.6 điểm phần trăm trên MMLU",
+      "chart": {
+        "type": "column",
+        "labels": [
+          "GPT-3",
+          "Gopher",
+          "Chinchilla"
+        ],
+        "values": [
+          43.9,
+          60.0,
+          67.6
+        ],
+        "unit": "MMLU, 5-shot, accuracy (%)",
+        "better": "up",
+        "highlight": "Chinchilla",
+        "number_format": "0.0"
+      },
+      "bullets": [
+        "**Điều kiện:** Cùng số FLOPs với Gopher, số tham số nhỏ hơn 4 lần",
+        "**Ngoại lệ:** Thấp hơn Gopher ở 4 trên 57 nhiệm vụ"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], Table 6, mục 1 và 4.2.2",
+      "speaker_notes": "[Nói] Có thua ở bốn nhiệm vụ, trong đó có toán đại học và logic hình thức.\n[Thời gian] 1:45\n[Nguồn số liệu]\n67.6 | accuracy trung bình 57 nhiệm vụ, 5-shot | chỉ trích dẫn | [1], Table 6. Phần tóm tắt của bài ghi 67.5\n7.6 điểm phần trăm | hiệu tuyệt đối | [1], mục 4.2.2",
+      "index": 7,
+      "composition": "spotlight",
+      "callout": "Cùng ngân sách, mô hình nhỏ hơn học nhiều token hơn cho kết quả cao hơn"
+    },
+    {
+      "section": "4. Thảo luận",
+      "layout": "two_col",
+      "title": "Đóng góp và hạn chế",
+      "bullets": [
+        "**Nhận xét:** Tóm tắt ghi 67.5%, Table 6 ghi 67.6%"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], mục 5, tóm tắt và Table 6",
+      "speaker_notes": "[Nói] Ba ý đầu là của bài. Ý cuối là nhận xét của người đọc, cần tự kiểm lại trước khi nói.\n[Thời gian] 1:45",
+      "index": 8,
+      "composition": "versus",
+      "columns": [
+        {
+          "title": "Đóng góp",
+          "bullets": [
+            "Dự đoán được đưa ra trước rồi kiểm chứng bằng một mô hình lớn"
+          ]
+        },
+        {
+          "title": "Hạn chế tác giả nêu",
+          "bullets": [
+            "Ở quy mô lớn chỉ có hai lần huấn luyện để so sánh",
+            "Giả định luật lũy thừa, dữ liệu hơi cong ở ngân sách lớn"
+          ]
+        }
+      ]
+    },
+    {
+      "section": "5. Kết luận",
+      "layout": "qa",
+      "title": "Kết luận và câu hỏi thảo luận",
+      "bullets": [
+        "**Kết luận:** Với ngân sách cố định, mô hình nhỏ hơn học nhiều token hơn có thể tốt hơn",
+        "**Thảo luận 1:** Kết luận có đổi không khi phải học lặp lại cùng một dữ liệu?",
+        "**Thảo luận 2:** Chất lượng dữ liệu ảnh hưởng thế nào tới tỷ lệ này?"
+      ],
+      "source_citation": "Hoffmann và cộng sự [1], mục 5",
+      "speaker_notes": "[Nói] Hai câu hỏi thảo luận đều bắt nguồn từ phần hạn chế và hướng tiếp theo của bài.\n[Thời gian] 1:15",
+      "index": 9,
+      "composition": "ledger"
+    },
+    {
+      "section": "Tài liệu tham khảo",
+      "layout": "references",
+      "title": "Tài liệu tham khảo",
+      "bullets": [
+        "[1] J. Hoffmann et al., “Training Compute-Optimal Large Language Models,” arXiv:2203.15556, 2022.",
+        "[2] J. Kaplan et al., “Scaling Laws for Neural Language Models,” arXiv:2001.08361, 2020."
+      ],
+      "index": 10
+    }
+  ]
+}
