@@ -94,7 +94,7 @@ Anti-slop là lớp **guardrail chất lượng** (chống bịa số/nguồn, c
    - Đọc `.anti-slop/clarifications.json` (và trường `clarifications` trong `template_selection.json` / `diagram_plan.json`).
    - Nếu có bất kỳ câu hỏi nào `blocking: true` (kể cả `stage: template_selection` hoặc thiếu `surface_mode`) → **DỪNG**, báo người dùng theo mẫu `CẦN XÁC NHẬN TRƯỚC KHI RENDER` trong `references/clarification_protocol.md`; **không tự đoán số/đơn vị/trục/quan hệ/nền/template**, không ghi đè `.pptx`/design chính thức.
    - Nếu chỉ có câu hỏi `blocking: false` (vd thiếu `evidence_dir` → gắn `UNVERIFIED`) → tiếp tục vẽ nhưng báo `LƯU Ý KIỂM CHỨNG` rõ ràng.
-4. Lập **`slide_spec.json`** khớp `schemas/slide_spec.schema.json` (nếu có diagram thì kèm `diagram_provenance`/`evidence_state`/`source_citation`; nếu dùng template/Canva kèm block `template` gồm `source`, `canva_template_id`/`canva_design_id`, `brand_kit_id`, `match_score`, `surface_mode`).
+4. Lập **`slide_spec.json`** khớp `schemas/slide_spec.schema.json` (nếu có diagram thì kèm `diagram_provenance`/`evidence_state`/`source_citation`; nếu dùng template/Canva kèm block `template` gồm `source`, `canva_template_id`/`canva_design_id`, `brand_kit_id`, `match_score`, `surface_mode`). **Cấm in tên file đầu vào thô hoặc đường dẫn máy cục bộ** (`results.csv`, `source.md`, `D:\...`, `.anti-slop/...`, `*.pdf`) lên chữ hiển thị hoặc `source_citation` trên slide — luôn đổi sang tên nguồn tự nhiên cho người đọc (chỉ giữ tên file gốc trong `speaker_notes`/log nếu cần đối chiếu).
 5. **Anti-Fabrication Gate (trước khi render/gửi Canva):**
    ```powershell
    python skills/slide-slop/scripts/check_anti_fabrication.py `

@@ -67,6 +67,7 @@ forbidden:
   - "fake_table"
   - "chart_outer_box"
   - "flattened_image_slide"
+  - "raw_file_paths"
 
 ai_smell_ja:
   - "急速に変化する現代"
