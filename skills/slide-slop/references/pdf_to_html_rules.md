@@ -10,6 +10,12 @@ Dùng cho **PDF trình chiếu**, không thay thế bộ dựng PPTX. Quy tắc 
 4. `source_page` giữ hình cả trang theo tỷ lệ PDF khi có biểu đồ, sơ đồ, công thức nghi ngờ, scan, ảnh, bố cục chồng/multi-column, style quá dày hoặc trường spec chưa ánh xạ (vd brand, layout riêng của Bảo). Không OCR, không dựng lại node, số, nguồn hay quan hệ. Bản hình có văn bản trích xuất riêng nếu PDF có lớp chữ; thứ tự văn bản trích trên trang phức tạp cần người duyệt. `--preserve-pages` chọn giữ hình toàn bộ deck nếu ưu tiên bố cục gốc.
 5. Duyệt báo cáo theo trang. `CONVERTED` nghĩa là không phát hiện vấn đề bằng các kiểm tra hiện có, **không** nghĩa là đã đối chiếu mọi luật của chủ style. `REVIEW_REQUIRED` là đã xuất HTML nhưng có fallback hoặc dữ liệu chưa xác nhận. Kiểm tra thủ công bằng PDF gốc khi bàn giao, nhất là biểu đồ, số, ngày tháng, ghi chú, nguồn, logo và thứ tự đọc. PDF liên kết, animation và biểu mẫu không được tái dựng thành tương tác gốc.
 
+## Cách giữ tỷ lệ và bố cục
+
+- PDF → HTML và `slide_spec.json` → HTML dùng chung mô-đun `html/slide_style.py` để lấy cỡ chữ từng vai trò, lề, font và fallback từ style pack. Cỡ chữ/lề scale theo chiều rộng **slide**, không theo viewport hay breakpoint riêng cho từng style. PDF dựng theo tỷ lệ từng trang gốc; preview từ spec dùng khổ deck của PPTX. Khổ PDF ngoài dải slide (1:1 đến 5:2) giữ hình gốc.
+- HTML preview áp dụng quy tắc phần đầu/chân trang và trang bìa của style. Nếu nguồn chứa section, ngày hoặc trích dẫn mà style không đặt trên slide, HTML giữ ở vùng ngữ cảnh bên ngoài thay vì bỏ. Không tự sinh ngày còn thiếu. Với spec học thuật, công thức có sẵn được nhúng offline và đặt cạnh phần giải thích nếu có; converter PDF không suy công thức từ trang raster.
+- Cấu hình style chỉ chi phối phần `structured_html`; `source_page` vẫn giữ phong cách xuất hiện trong PDF gốc. Kết quả không phải bản triển khai đầy đủ từng layout đặc thù của PPTX hoặc mẫu Canva.
+
 ## Chạy từ repo root
 
 ```powershell
