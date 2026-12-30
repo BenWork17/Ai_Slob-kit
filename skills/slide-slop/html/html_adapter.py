@@ -12,6 +12,7 @@ import base64
 import html
 import json
 import math
+import mimetypes
 import sys
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -28,6 +29,7 @@ for _p in (str(HTML_DIR), str(SCRIPTS_DIR), str(LAYOUTS_DIR)):
 
 import pptx_adapter as pa  # noqa: E402
 import brand_logo_engine as ble  # noqa: E402
+import formula_mapper as fm  # noqa: E402
 from html_charts import render_chart  # noqa: E402
 from slide_style import canvas_variables, chrome, presentation_tokens  # noqa: E402
 
@@ -507,6 +509,70 @@ def _render_diagram_html(
     return ""
 
 
+def _resolve_asset_path(path_str: str) -> Path:
+    p = Path(path_str)
+    if p.exists():
+        return p
+    if not p.is_absolute():
+        alt = ROOT / p
+        if alt.exists():
+            return alt
+    return p
+
+
+def _math_block_html(sl: dict[str, Any], idx: int) -> str:
+    path_str = str(sl.get("math_png_path") or "").strip()
+    if not path_str:
+        if sl.get("math_latex"):
+            return (
+                f'<div class="math-missing" role="note">'
+                f'[Chưa render được ảnh công thức (slide {idx}, math_png_path).]</div>'
+            )
+        return ""
+    p = _resolve_asset_path(path_str)
+    if not p.exists() or not p.is_file():
+        return (
+            f'<div class="math-missing" role="note">'
+            f'[Thiếu ảnh công thức (slide {idx}, math_png_path): {_esc(path_str)}]</div>'
+        )
+    try:
+        raw = p.read_bytes()
+        if not raw:
+            raise ValueError("empty image")
+        b64 = base64.b64encode(raw).decode("ascii")
+        mime = mimetypes.guess_type(str(p))[0] or "image/png"
+        return f'<div class="math-block"><img class="math-img" src="data:{mime};base64,{b64}" alt="Equation"></div>'
+    except Exception:
+        return (
+            f'<div class="math-missing" role="note">'
+            f'[Không đọc được ảnh công thức (slide {idx}, math_png_path).]</div>'
+        )
+
+
+def _slide_math_color(
+    sl: dict[str, Any],
+    style: dict[str, Any],
+    corporate_mode: bool,
+    brand_ctx: dict[str, Any] | None,
+) -> str:
+    layout = str(sl.get("layout") or "bullets")
+    surface_mode = (brand_ctx.get("surface_mode") if (corporate_mode and brand_ctx) else "auto") or "auto"
+    if corporate_mode and surface_mode == "light":
+        is_dark = False
+    elif corporate_mode and surface_mode == "dark":
+        is_dark = True
+    elif corporate_mode and surface_mode == "mixed":
+        is_dark = layout in {"corp_cover", "corp_closing_cta", "ndr_cover", "ndr_closing"}
+    else:
+        surface = str(sl.get("surface") or ("dark" if layout in {"corp_cover", "corp_closing_cta"} else "light"))
+        is_dark = (surface == "dark") if corporate_mode else (layout in {"cover", "cta"})
+        if not corporate_mode and layout not in {"cover", "statement", "hero_metric", "pillars", "metric_compare", "cta"}:
+            pal_style = style.get("palette") or {}
+            if str(pal_style.get("background", "#FFFFFF")).upper() == "#FFFFFF":
+                is_dark = False
+    return _html_flow_palette(style, brand_ctx, is_dark)["fg"]
+
+
 def _academic_formula(sl: dict[str, Any], color: str) -> str:
     def embedded(path: Path) -> str:
         if path.is_file() and path.stat().st_size <= 8 * 1024 * 1024:
@@ -519,24 +585,22 @@ def _academic_formula(sl: dict[str, Any], color: str) -> str:
     supplied = sl.get("math_png_path")
     if supplied:
         try:
-            picture = embedded(Path(supplied))
+            picture = embedded(_resolve_asset_path(str(supplied)))
             if picture:
                 return picture
         except OSError:
             pass
     if sl.get("math_latex"):
-        from render_math_png import MathRenderError, render_math_png
-
         try:
             work = ROOT / ".anti-slop"
             work.mkdir(exist_ok=True)
             with TemporaryDirectory(prefix="html-formula-", dir=work) as scratch:
                 path = Path(scratch) / "formula.png"
-                render_math_png(sl["math_latex"], path, color=color)
+                fm.render_formula_png(str(sl["math_latex"]), path, color=color)
                 picture = embedded(path)
                 if picture:
                     return picture
-        except (MathRenderError, OSError):
+        except (ValueError, OSError):
             pass
     return '<p class="chart-warning">Không thể hiển thị công thức từ dữ liệu nguồn.</p>'
 
@@ -703,6 +767,10 @@ def _render_slide_inner(
         formula = _academic_formula(sl, _html_flow_palette(style, brand_ctx, is_dark)["fg"])
         body_parts = ([f'<div class="math-intuition"><div>{formula}</div><div>{"".join(body_parts)}</div></div>']
                       if body_parts else [formula])
+    else:
+        math_html = _math_block_html(sl, int(sl.get("index", idx)))
+        if math_html:
+            body_parts.insert(0, math_html)
 
     # Headings / top row
     show_top_divider = corporate_mode and layout not in {"corp_cover", "corp_closing_cta"}
@@ -751,7 +819,11 @@ def _render_slide_inner(
     return slide_html, is_dark
 
 
-def render_html(raw_spec: dict[str, Any], out_html_path: str | Path | None = None) -> str:
+def _render_html_with_math(
+    raw_spec: dict[str, Any],
+    out_html_path: str | Path | None = None,
+    math_out_dir: str | Path | None = None,
+) -> tuple[str, list[dict[str, Any]], list[str]]:
     style = pa.load_style(raw_spec.get("style_id") or "standard-clean")[0]
     spec, _warnings = pa.resolve_defaults(raw_spec, style)
     brand = spec.get("brand") or {}
@@ -762,6 +834,21 @@ def render_html(raw_spec: dict[str, Any], out_html_path: str | Path | None = Non
         or any(str(s.get("layout") or "").startswith("corp_") for s in spec.get("slides") or [])
     )
     brand_ctx = ble.resolve_corporate_brand(spec, style) if corporate_mode else None
+
+    slide_colors: dict[int, str] = {}
+    for idx, sl in enumerate(spec.get("slides") or [], start=1):
+        if isinstance(sl, dict):
+            slide_colors[int(sl.get("index") or idx)] = _slide_math_color(sl, style, corporate_mode, brand_ctx)
+    math_res = fm.map_slide_spec_math(
+        spec,
+        out_dir=math_out_dir,
+        render=True,
+        detect_inline=True,
+        slide_colors=slide_colors,
+    )
+    spec = math_res["spec"]
+    math_assets = math_res["math_assets"]
+    math_warnings = math_res["warnings"]
 
     pal = brand_ctx["palette"] if brand_ctx else brand["palette"]
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
@@ -819,6 +906,15 @@ def render_html(raw_spec: dict[str, Any], out_html_path: str | Path | None = Non
         target = Path(out_html_path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(rendered, encoding="utf-8")
+    return rendered, math_assets, math_warnings
+
+
+def render_html(
+    raw_spec: dict[str, Any],
+    out_html_path: str | Path | None = None,
+    math_out_dir: str | Path | None = None,
+) -> str:
+    rendered, _assets, _warns = _render_html_with_math(raw_spec, out_html_path, math_out_dir=math_out_dir)
     return rendered
 
 
@@ -863,8 +959,9 @@ def build_preview(
     raw_spec: dict[str, Any],
     out_html: str | Path | None = None,
     out_notes: str | Path | None = None,
+    math_out_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    html_content = render_html(raw_spec, out_html)
+    html_content, math_assets, math_warnings = _render_html_with_math(raw_spec, out_html, math_out_dir=math_out_dir)
     notes_md = render_speaker_notes_md(raw_spec)
     if out_notes:
         notes_path = Path(out_notes)
@@ -878,6 +975,8 @@ def build_preview(
         "notes_bytes": len(notes_md.encode("utf-8")),
         "style_id": raw_spec.get("style_id"),
         "slide_count": len(raw_spec.get("slides") or []),
+        "math_assets": math_assets,
+        "math_warnings": math_warnings,
     }
 
 
@@ -886,10 +985,16 @@ def main() -> None:
     parser.add_argument("--spec", required=True, help="Path to slide_spec JSON file")
     parser.add_argument("--out-html", default="", help="Output .html path")
     parser.add_argument("--out-notes", default="", help="Output speaker_notes.md path")
+    parser.add_argument("--math-out-dir", default="", help="Optional output dir for rendered formula PNGs (default: .anti-slop/math)")
     args = parser.parse_args()
 
     raw_spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
-    res = build_preview(raw_spec, out_html=args.out_html or None, out_notes=args.out_notes or None)
+    res = build_preview(
+        raw_spec,
+        out_html=args.out_html or None,
+        out_notes=args.out_notes or None,
+        math_out_dir=args.math_out_dir or None,
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
 

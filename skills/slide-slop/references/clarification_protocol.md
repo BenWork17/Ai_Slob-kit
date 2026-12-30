@@ -6,7 +6,7 @@
 
 | Stage | Thời điểm | Nội dung kiểm tra |
 |---|---|---|
-| `preflight` | Trước khi lập `slide_spec.json` | `style_id` (`DISAMBIGUATE`), `mode`, `output_format`, `surface_mode` khi set up brand/deck mới, `brand_kit_path`/logo |
+| `preflight` | Trước khi lập `slide_spec.json` | `style_id` (Router trả `DISAMBIGUATE` / `requires_style_confirmation: true`, kể cả khi có URL/ID Canva mà `style_id=auto`), `mode`, `output_format`, bộ câu hỏi set up nếu người dùng yêu cầu hỏi trước khi làm, `surface_mode` khi set up brand/deck mới, `brand_kit_path`/logo |
 | `template_selection` | Sau `template_matcher.py` / Canva discovery | Ứng viên template Canva/local sát điểm (`DISAMBIGUATE`), điểm `< 0.50`, xung đột template với nội dung, hoặc yêu cầu Canva nhưng connector chưa khả dụng |
 | `complexity_gate` | Sau khi đo độ phức tạp input | Điểm >= 45? Có cấu trúc số liệu/bước/mốc/vòng lặp/ma trận không? |
 | `diagram_gate` | Chọn loại biểu đồ/sơ đồ | Thiếu số liệu/đơn vị/trục/thứ tự quan hệ? Trùng điểm 2 loại hình? > 6 mục? |
@@ -16,7 +16,7 @@
 ## 2. Khi Nào Phải Dừng Hỏi (`blocking: true` — `NEEDS_CLARIFICATION`)
 
 Kích hoạt khi gặp bất kỳ điều kiện nào:
-1. `style_id` mơ hồ (Router trả `DISAMBIGUATE`) hoặc thiếu `mode` / `output_format`.
+1. `style_id` mơ hồ (Router trả `DISAMBIGUATE` / `requires_style_confirmation: true`) hoặc thiếu `mode` / `output_format`. **Đặc biệt:** người dùng có thể đưa URL/ID/template Canva nhưng chưa chốt style — template Canva đã rõ **không** thay thế câu trả lời style; khi `style_id=auto`, router trả `DISAMBIGUATE` kèm `clarification_questions` có `field: "style_id"` (`blocking: true`) và `recommended_style_id` chỉ là gợi ý. Dừng hỏi người dùng chọn style trong danh sách active (`standard-clean`, `jp-corporate`, `academic-defense`, `western-keynote`; `consulting-mbb` đang backlog, ghi chú trong `backlog_styles`) rồi **gọi lại router** với `--style <style_id>` + giữ nguyên các flag Canva. **Không bao giờ tự gán `standard-clean`** khi chưa có lựa chọn/xác nhận rõ (`--use-default` sau khi hỏi hoặc `style_id` trực tiếp).
 2. Tạo brand/deck mới (`brand_kit_path`, `corporate_theme`, `logo_variants`) mà thiếu `surface_mode` (chưa rõ **nền sáng `light`**, **nền tối `dark`**, hay **kết hợp `mixed`**).
 3. Input độ phức tạp cao nhưng **thiếu số liệu/đơn vị/nguồn** để quyết định có vẽ biểu đồ hay không.
 4. Người dùng yêu cầu rõ biểu đồ số nhưng input/evidence **không có số liệu** → không tự bịa số.
@@ -31,6 +31,7 @@ Kích hoạt khi gặp bất kỳ điều kiện nào:
 13. **Template selection mơ hồ hoặc ngang điểm** (`stage: template_selection`): `template_matcher.py match-local` hoặc `rank-canva` trả `DISAMBIGUATE` (điểm top 2–3 sát nhau < `0.15` hoặc điểm `< 0.50`), hoặc nội dung quá ngắn/mơ hồ để chọn template. **Không** tự ý gán `standard-clean` hoặc template đầu tiên.
 14. **Người dùng yêu cầu Canva nhưng Canva MCP chưa khả dụng** (thiếu connector/scope auth) và chưa xác nhận fallback sang local `.pptx`/`.html`.
 15. **Kết quả hậu kiểm Canva có `SLIDE-CANVA-01` (hard_gate)** hoặc Canva AI làm đổi/rơi số liệu hay để sót placeholder ở bản final → dừng báo lỗi và hỏi cách xử lý (sửa qua `edit-design` hay tạo lại bản mới).
+16. **Người dùng yêu cầu hỏi set up trước khi làm** (`hỏi set up trước khi làm`, `không tự set up`, `xác nhận setup trước khi làm`, ...): truyền `require_style_confirmation: true` (`--require-style-confirmation`) và hỏi đủ bộ câu hỏi set up trong **một lượt blocking** trước khi tạo/sửa/render hoặc gọi Canva (`copy-design`, `create-design`, `autofill-design`): tối thiểu `style_id` + `surface_mode` (`light` | `dark` | `mixed`), kèm template/hybrid level, output format, số slide và cách xử lý hình/bảng nếu chưa rõ. Nếu người dùng chưa trả lời → chưa được tự set up; sau khi trả lời, gọi lại router với `style_id` đã chọn (và `surface_mode` ghi vào spec/brand kit).
 
 ## 3. Khi Nào Chỉ Ghi Chú Không Chặn (`blocking: false`)
 
@@ -54,7 +55,7 @@ Ghi file `.anti-slop/clarifications.json` (không ghi đè `output.pptx` chính 
     {
       "id": "Q1",
       "stage": "template_selection",
-      "field": "template_selection | canva_connector | surface_mode | chart_type | evidence_metric | unit | relationship_order | matrix_axes | flywheel_center | too_many_categories | brand_asset",
+      "field": "style_id | template_selection | canva_connector | surface_mode | chart_type | evidence_metric | unit | relationship_order | matrix_axes | flywheel_center | too_many_categories | brand_asset",
       "blocking": true,
       "question": "Câu hỏi cụ thể, ngắn gọn?",
       "options": ["Lựa chọn A", "Lựa chọn B"],

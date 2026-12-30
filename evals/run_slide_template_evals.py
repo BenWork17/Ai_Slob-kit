@@ -44,6 +44,20 @@ def test_template_routing_cases() -> tuple[int, int, list[str]]:
             errs.append(f"resolution_source={res.get('resolution_source')} expected={c['expected_resolution_source']}")
         if c.get("expected_template_source") and res.get("resolved_template_source") != c["expected_template_source"]:
             errs.append(f"template_source={res.get('resolved_template_source')} expected={c['expected_template_source']}")
+        if c.get("expected_priority_source") and res.get("priority_source") != c["expected_priority_source"]:
+            errs.append(f"priority_source={res.get('priority_source')} expected={c['expected_priority_source']}")
+        if c.get("expected_recommended_style") and res.get("recommended_style_id") != c["expected_recommended_style"]:
+            errs.append(f"recommended_style={res.get('recommended_style_id')} expected={c['expected_recommended_style']}")
+        if "expected_canva_id" in c and res.get("resolved_canva_id") != c["expected_canva_id"]:
+            errs.append(f"canva_id={res.get('resolved_canva_id')} expected={c['expected_canva_id']}")
+        if "expected_requires_style_confirmation" in c and res.get("requires_style_confirmation") != c["expected_requires_style_confirmation"]:
+            errs.append(
+                f"requires_style_confirmation={res.get('requires_style_confirmation')} expected={c['expected_requires_style_confirmation']}"
+            )
+        if c.get("expected_style_question"):
+            qs = res.get("clarification_questions") or []
+            if not any(q.get("field") == "style_id" and q.get("blocking") is True for q in qs):
+                errs.append("missing blocking clarification question with field=style_id")
         if c.get("expected_query_any"):
             queries = [str(q).lower() for q in ((res.get("canva_hints") or {}).get("search_queries") or [])]
             if not any(any(term.lower() in q for q in queries) for term in c["expected_query_any"]):

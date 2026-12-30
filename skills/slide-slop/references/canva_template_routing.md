@@ -8,8 +8,8 @@
 - **Anti-slop không phải là khóa mọi bài trình bày vào một template duy nhất.** Anti-slop bảo vệ sự thật, mạch lạc và kỷ luật thị giác (không bịa số/nguồn, không sáo rỗng, không gradient tím/3D/emoji spam, không tràn chữ, không placeholder sót).
 - **Template phải được chọn theo nội dung** (domain, mục đích, khán giả, mật độ thông tin, ngôn ngữ, nhu cầu biểu đồ/sơ đồ). Hai brief khác nhau phải có xu hướng chọn template/archetype/Canva query khác nhau.
 - **Canva-first + Dynamic `create-design` + Local fallback**:
-  1. Có URL/ID Canva (`canva_url`, `canva_template_id`, `canva_design_id`) → dùng trực tiếp.
-  2. Có Canva MCP → tìm Brand Templates / Designs / Brand Kits → chấm điểm bằng `template_matcher.py rank-canva`.
+  1. Có URL/ID Canva (`canva_url`, `canva_template_id`, `canva_design_id`) → dùng trực tiếp làm **template** (resolve shortlink nếu cần). URL/ID Canva **chỉ chốt template, không chốt style**: nếu `style_id=auto` và chưa có `style_id`/`layout_style_id` xác nhận hoặc `--use-default`, router trả `DISAMBIGUATE` (`resolution_source: "explicit_canva"`, giữ `resolved_canva_id`/`resolved_template_source`, `clarification_questions` field `style_id`) → hỏi người dùng chọn style rồi gọi lại router với `--style <style_id>` + giữ nguyên flag Canva. **Không bao giờ âm thầm gán `standard-clean`.** Khi người dùng yêu cầu hỏi set up trước khi làm (`hỏi set up trước khi làm`, `không tự set up`), truyền thêm `--require-style-confirmation` và hỏi đủ bộ câu hỏi set up (tối thiểu `style_id` + `surface_mode`) trước khi gọi bất kỳ tool tạo/copy/autofill Canva nào.
+  2. Có Canva MCP → tìm Brand Templates / Designs / Brand Kits → chấm điểm bằng `template_matcher.py rank-canva` (chỉ sau khi router `ROUTED` với style đã chốt).
   3. Không có template sẵn khớp → dùng `create-design` (AI Canva tự sinh bố cục mới từ `outline` + `brand_kit_id` + `references`).
   4. Canva MCP không khả dụng hoặc người dùng cần file `.pptx`/`.html` offline → fallback local qua `template_matcher.py match-local` + `pptx_adapter.py`/`html/html_adapter.py`.
 
@@ -37,15 +37,17 @@
 ## 3. Quy trình 6 bước (Canva-first)
 
 ### Bước 1 — Content Profile
-Chạy trước khi tìm template:
+Chạy trước khi tìm template (kèm style confirmation gate nếu dùng explicit Canva hoặc người dùng yêu cầu hỏi set up):
 ```powershell
 python skills/slide-slop/scripts/template_matcher.py profile `
   --brief "<brief người dùng>" --source-file <nguồn nếu có> `
   --lang vi --out .anti-slop/content_profile.json
 ```
 Xuất ra `.anti-slop/content_profile.json` gồm `language`, `density`, `purposes`, `domains`, `audience`, `visual_needs`, `surface_mode_hint`, `canva_search_queries`, `archetype_hints`.
+**Chốt style trước khi tạo/copy Canva:** chạy `core/route_request.py --validate` (thêm `--require-style-confirmation` nếu người dùng yêu cầu hỏi set up). Nếu `status != "ROUTED"` (kể cả explicit Canva mà `style_id=auto`) → dừng hỏi người dùng theo `clarification_questions` (`field: "style_id"`), rồi gọi lại router với `--style <style_id>` + giữ nguyên `--canva-template-id`/`--canva-design-id`/`--canva-url`. Style active: `standard-clean`, `jp-corporate`, `academic-defense`, `western-keynote`; `consulting-mbb` đang backlog (`backlog_styles`).
 
 ### Bước 2 — Discovery & Ranking
+> Chỉ chạy Discovery/Ranking/tạo Canva sau khi router trả `status: "ROUTED"` (style đã chốt) và không còn câu hỏi setup `blocking: true`.
 1. (Tùy chọn on-brand) Gọi `list-brand-kits` lấy ID brand kit phù hợp.
 2. Gọi `search-brand-templates` với `design_types: ["presentation"]`, `dataset: "non_empty"` (nếu ưu tiên autofill) hoặc `"any"`, `query` lần lượt theo `canva_search_queries` (hoặc bỏ trống `query` nếu brief còn rộng). Nếu kết quả rỗng với `non_empty`, thử lại `any`.
 3. Gọi `search-designs` với `design_types: ["presentation"]` nếu muốn tham chiếu phong cách từ design có sẵn.
