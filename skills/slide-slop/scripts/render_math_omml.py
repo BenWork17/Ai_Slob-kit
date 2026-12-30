@@ -327,6 +327,11 @@ class _Parser:
             return [_Node("char", text=self.raw_argument(), style=_TEXTS[name])]
         if name in _FONTS:
             return [_Node("group", [self.argument(_FONTS[name])])]
+        if name == "textcolor":
+            color = self.raw_argument().lstrip("#").upper()
+            if not re.fullmatch(r"[0-9A-F]{6}", color):
+                raise _unsupported(r"\textcolor takes a colour as six hexadecimal digits: \textcolor{1B4965}{x}.")
+            return [_Node("color", [self.argument(style)], text=color)]
         if name in _FRACTIONS:
             return [_Node("f", [self.argument(style), self.argument(style)])]
         if name == "binom":
@@ -542,6 +547,10 @@ class _Writer:
                 out += self.operator(item)
             elif item is not None and item.kind == "group":
                 out += self.build(item.parts[0])
+            elif item is not None and item.kind == "color":
+                usual, self.color = self.color, item.text
+                out += self.build(item.parts[0])
+                self.color = usual
             elif item is not None:
                 out.append(self.node(item))
         return out
@@ -613,10 +622,43 @@ class _Writer:
 _JUSTIFY = {"l": "left", "c": "center", "r": "right"}
 
 
-def latex_to_omml(latex: str, font_pt: float = DEFAULT_FONT_SIZE_PT, color: str = DEFAULT_COLOR) -> etree._Element:
-    """Return the <m:oMath> element of one formula, or raise MathRenderError."""
+def color_symbols(latex: str, colors: dict[str, str]) -> str:
+    """Wrap every occurrence of a symbol ('\\gamma', 'm_t^i') in \\textcolor, so the reader finds it again in the explanation.
+
+    A symbol followed by an index is another symbol (`x` is not `x_t`), and letters inside a word (`KL`) or a text stay as they are.
+    """
+    tokens = [(m.group(), m.start(), m.end()) for m in re.finditer(r"\\[A-Za-z]+|\\.|\S", latex)]
+    names, taken, found = [t for t, _, _ in tokens], set(), []
+    closed = 0  # skip the words of \text{...}, \begin{...}
+    for i, name in enumerate(names):
+        if name.lstrip("\\") in _TEXTS or name in (r"\begin", r"\end", r"\operatorname", r"\textcolor"):
+            closed = next((k for k in range(i, len(names)) if names[k] == "}"), i)
+        if i <= closed and closed:
+            taken.add(i)
+    for symbol in sorted(colors, key=len, reverse=True):
+        wanted = [t for t in re.findall(r"\\[A-Za-z]+|\\.|\S", symbol)]
+        size, letter = len(wanted), len(wanted) == 1 and wanted[0].isalpha()
+        for i in range(len(names) - size + 1):
+            span = range(i, i + size)
+            if not size or names[i:i + size] != wanted or taken & set(span):
+                continue
+            before, after = names[i - 1] if i else "", names[i + size] if i + size < len(names) else ""
+            word = letter and (after.isalpha() or before.isalpha() and (i < 2 or names[i - 2] not in ("_", "^")))
+            if after in ("_", "^", "'") or before in ("_", "^") or word:
+                continue
+            taken |= set(span)
+            found.append((tokens[i][1], tokens[i + size - 1][2], colors[symbol].lstrip("#")))
+    for start, end, color in sorted(found, reverse=True):
+        latex = f"{latex[:start]}\\textcolor{{{color}}}{{{latex[start:end]}}}{latex[end:]}"
+    return latex
+
+
+def latex_to_omml(latex: str, font_pt: float = DEFAULT_FONT_SIZE_PT, color: str = DEFAULT_COLOR, colors: dict[str, str] | None = None) -> etree._Element:
+    """Return the <m:oMath> element of one formula, or raise MathRenderError. `colors` gives some symbols a colour of their own."""
     try:
         text = clean_latex(latex)
+        if colors:
+            text = color_symbols(text, colors)
         try:
             items, _ = _Parser(text).expression({None})
         except MathRenderError:
@@ -653,8 +695,11 @@ def _run_width(text: str) -> float:
     return width
 
 
-def _extent(element) -> tuple[float, float]:
-    """Rough (width, height) in em, calibrated against the sizes PowerPoint measures."""
+def _extent(element, inline: bool = False) -> tuple[float, float]:
+    """Rough (width, height) in em, calibrated against the sizes PowerPoint measures.
+
+    `inline`: inside a fraction, where PowerPoint draws a small sum sign with its limits beside it.
+    """
     tag = etree.QName(element).localname
     if tag == "r":
         return _run_width(element.findtext(f"{{{NS_M}}}t") or ""), 1.2
@@ -662,7 +707,7 @@ def _extent(element) -> tuple[float, float]:
     for child in element:
         name = etree.QName(child).localname
         if not name.endswith("Pr"):
-            parts.setdefault(name, []).append(_extent(child))
+            parts.setdefault(name, []).append(_extent(child, inline or tag == "f"))
     one = {name: sizes[0] for name, sizes in parts.items()}
     if tag == "f":
         return max(one["num"][0], one["den"][0]) + 0.15, one["num"][1] + one["den"][1] + 0.1
@@ -673,16 +718,29 @@ def _extent(element) -> tuple[float, float]:
         return max(one["e"][0], 0.75 * one["lim"][0]), one["e"][1] + 0.8 * one["lim"][1]
     if tag == "nary":
         sub, sup, body = one["sub"], one["sup"], one["e"]
-        stacked = element.find(f"{{{NS_M}}}naryPr/{{{NS_M}}}limLoc").get(f"{{{NS_M}}}val") == "undOvr"
+        stacked = element.find(f"{{{NS_M}}}naryPr/{{{NS_M}}}limLoc").get(f"{{{NS_M}}}val") == "undOvr" and not inline
         marks = 0.75 * max(sub[0], sup[0])
         sign = max(1.4, marks + 0.2) if stacked else 0.9 + marks
-        return sign + body[0], max(body[1], 1.9 + (0.8 * (sub[1] + sup[1]) if stacked else 0.7))
+        return sign + body[0], max(body[1], 1.6 if inline else 1.9 + (0.8 * (sub[1] + sup[1]) if stacked else 0.7))
     if tag == "rad":
         return 0.9 + 0.5 * one["deg"][0] + one["e"][0], one["e"][1] + (0.8 if one["deg"][0] else 0.3)
     if tag == "d":
         return sum(w + 0.45 for w, _ in parts["e"]) + 0.45, max(h for _, h in parts["e"]) + 0.1
     if tag == "eqArr":  # the sides of '&' line up, so the row is as wide as the widest left plus the widest right side
-        return 1.3 * max(w for w, _ in parts["e"]), sum(h + 0.15 for _, h in parts["e"])
+        sides: list[list[float]] = []
+        for row in element.findall(f"{{{NS_M}}}e"):
+            widths = [0.0]
+            for child in row:
+                text = child.findtext(f"{{{NS_M}}}t") or "" if etree.QName(child).localname == "r" else ""
+                if "&" not in text:
+                    widths[-1] += _extent(child, inline)[0]
+                    continue
+                first, *rest = text.split("&")
+                widths[-1] += _run_width(first)
+                widths += [_run_width(piece) for piece in rest]
+            sides.append(widths)
+        lined = sum(max(row[k] if k < len(row) else 0.0 for row in sides) for k in range(max(map(len, sides))))
+        return 1.08 * lined, sum(h + 0.15 for _, h in parts["e"])
     if tag == "m":
         rows = [[_extent(cell) for cell in row] for row in element.findall(f"{{{NS_M}}}mr")]
         return (sum(max(row[k][0] for row in rows) + 1.0 for k in range(len(rows[0]))),
@@ -692,33 +750,47 @@ def _extent(element) -> tuple[float, float]:
     return sum(w for w, _ in children) + extra[0], max((h for _, h in children), default=1.2) + extra[1]
 
 
+def formula_size(latex: str, font_pt: float = DEFAULT_FONT_SIZE_PT) -> tuple[float, float]:
+    """Estimated (width, height) in inches of the equation at `font_pt`, with a small margin."""
+    width, height = _extent(latex_to_omml(latex))
+    return (1.05 * width + 0.3) * font_pt / 72, 1.05 * height * font_pt / 72
+
+
 def add_formula(slide, latex: str, rect: tuple[float, float, float, float], png_path: str | Path | None = None,
-                font_pt: float = DEFAULT_FONT_SIZE_PT, color: str = DEFAULT_COLOR) -> dict:
-    """Add an editable equation at the top left of `rect` (left, top, width, height in inches).
+                font_pt: float = DEFAULT_FONT_SIZE_PT, color: str = DEFAULT_COLOR, center: bool = False,
+                colors: dict[str, str] | None = None) -> dict:
+    """Add an editable equation at the top left of `rect` (left, top, width, height in inches), or centred in it.
 
     The font shrinks to fit the rectangle, down to MIN_READABLE_PT. `png_path` becomes the fallback picture.
+    `colors` maps a symbol to its colour, e.g. {"\\gamma": "#C8553D"}.
     Nothing is added to the slide when the formula is not supported (MathRenderError).
     """
     left, top, max_width, max_height = rect
-    width, height = _extent(latex_to_omml(latex))
-    width, height = (1.05 * width + 0.3) * font_pt / 72, 1.05 * height * font_pt / 72  # margin for the estimate
+    width, height = formula_size(latex, font_pt)
     wanted = font_pt * min(1.0, max_width / width, max_height / height)
     size = float(int(max(min(font_pt, MIN_READABLE_PT), wanted)))
-    omath = latex_to_omml(latex, size, color)
+    omath = latex_to_omml(latex, size, color, colors)
+    box_height = min(max_height, height * size / font_pt)
+    if center:
+        top += (max_height - box_height) / 2
+        max_height = box_height
     picture = None
     if png_path and Path(png_path).is_file():
         picture = slide.shapes.add_picture(str(png_path), round(left * EMU_PER_INCH), round(top * EMU_PER_INCH))
         scale = min(1.0, max_width * EMU_PER_INCH / picture.width, max_height * EMU_PER_INCH / picture.height)
         picture.width, picture.height = round(picture.width * scale), round(picture.height * scale)
+        if center:
+            picture.left += round((max_width * EMU_PER_INCH - picture.width) / 2)
 
-    box_height = min(max_height, height * size / font_pt)
     box = slide.shapes.add_textbox(*(round(side * EMU_PER_INCH) for side in (left, top, max_width, box_height)))
     frame = box.text_frame
     frame.word_wrap = True
     frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
+    if center:  # the height is an estimate, so let PowerPoint centre the real equation
+        frame._txBody.bodyPr.set("anchor", "ctr")
     paragraph = frame.paragraphs[0]._p
     holder = etree.SubElement(paragraph, f"{{{NS_A14}}}m", nsmap={"a14": NS_A14})
-    holder.append(_m("oMathPara", _m("oMathParaPr", _m("jc", val="left")), omath))
+    holder.append(_m("oMathPara", _m("oMathParaPr", _m("jc", val="center" if center else "left")), omath))
     fallback = picture
     if fallback is None:
         fallback = slide.shapes.add_textbox(box.left, box.top, box.width, box.height)
