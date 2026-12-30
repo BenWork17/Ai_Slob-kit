@@ -1,9 +1,10 @@
-"""Automated eval runner: tests Style Router accuracy + 3-tier Slop Score mutation checks + slide template/Canva evals."""
+"""Automated eval runner for style routing, slide templates, and the score engine."""
 
 from __future__ import annotations
 
 import json
 import sys
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,7 +13,6 @@ for _p in (str(ROOT), str(ROOT / "evals")):
         sys.path.insert(0, _p)
 
 from core.route_request import route_request  # noqa: E402
-from core.score_engine import compute_score  # noqa: E402
 
 
 def test_router() -> tuple[int, int]:
@@ -37,26 +37,16 @@ def test_slide_template() -> tuple[int, int]:
     return passed, total
 
 
-def test_mutation_gate() -> bool:
-    clean = compute_score([], judge_scores={"structure": 2, "tone": 2})
-    mutated = compute_score(
-        [{"rule_id": "SLIDE-FACT-01", "category": "fact", "severity": "CRITICAL", "layer": "hard_gate", "location": "slide 2"}],
-        judge_scores={"structure": 2, "tone": 2},
-    )
-    ok = (clean["final_score"] >= 90 and clean["verdict"] == "READY") and (mutated["final_score"] <= 59 and mutated["verdict"] == "BLOCKED")
-    if not ok:
-        print(f"[FAIL] Mutation test: clean={clean} mutated={mutated}")
-    return ok
-
-
 def main() -> None:
     passed, total = test_router()
     print(f"[ROUTER] {passed}/{total} cases passed")
     tpl_passed, tpl_total = test_slide_template()
     print(f"[SLIDE_TEMPLATE] {tpl_passed}/{tpl_total} checks passed")
-    mut_ok = test_mutation_gate()
-    print(f"[MUTATION_GATE] {'PASS' if mut_ok else 'FAIL'}")
-    if passed < total or tpl_passed < tpl_total or not mut_ok:
+    score_suite = unittest.defaultTestLoader.discover(str(ROOT / "evals" / "score_cases"))
+    score_result = unittest.TextTestRunner(stream=sys.stdout).run(score_suite)
+    score_ok = score_result.wasSuccessful()
+    print(f"[SCORE_ENGINE] {score_result.testsRun} cases: {'PASS' if score_ok else 'FAIL'}")
+    if passed < total or tpl_passed < tpl_total or not score_ok:
         sys.exit(1)
     print("[PASS] All Sprint 1 core evals passed.")
 

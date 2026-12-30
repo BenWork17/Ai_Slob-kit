@@ -1,0 +1,23 @@
+{
+  "expected_judge_criteria": ["structure", "tone"],
+  "judge_scores": {"structure": 2, "tone": 2},
+  "clean": {
+    "expected_score": 94,
+    "expected_verdict": "READY",
+    "findings": [
+      {"rule_id": "GOLDEN-VISUAL", "category": "visual", "severity": "POLISH", "location": "slide 2", "message": "An icon could be aligned more closely with its label."},
+      {"rule_id": "GOLDEN-TYPE", "category": "typography", "severity": "POLISH", "location": "slide 3", "message": "One caption spacing differs from the others."}
+    ]
+  },
+  "slop": {
+    "expected_score": 47,
+    "expected_verdict": "BLOCKED",
+    "findings": [
+      {"rule_id": "GOLDEN-VISUAL", "category": "visual", "severity": "WARNING", "location": "slide 2", "message": "Decorative elements compete with the data.", "penalty": 12},
+      {"rule_id": "GOLDEN-VISUAL", "category": "visual", "severity": "WARNING", "location": "slide 3", "message": "An image obscures part of the chart.", "penalty": 12},
+      {"rule_id": "GOLDEN-DENSITY", "category": "density", "severity": "WARNING", "location": "slide 2", "message": "Too many items compete for space.", "penalty": 16},
+      {"rule_id": "GOLDEN-COPY", "category": "copy", "severity": "WARNING", "location": "slide 2", "message": "Generic filler replaces the takeaway.", "penalty": 12},
+      {"rule_id": "GOLDEN-LAYOUT", "category": "layout", "severity": "WARNING", "location": "slide 3", "message": "The slide has no clear reading order."}
+    ]
+  }
+}

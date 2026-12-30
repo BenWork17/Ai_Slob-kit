@@ -1359,8 +1359,8 @@ def verify_canva_design(
                 "Add source citation text to the page.",
             )
 
-    # Build findings + slop score (no hard gate unless CRITICAL)
-    score = compute_score(findings, judge_scores={"structure": 2, "tone": 2})
+    # Canva read-back supplies audit findings, not an independent judge review.
+    score = compute_score(findings)
     hard_gate_failed = bool(score.get("hard_gate_failed"))
     status = "BLOCKED" if hard_gate_failed else ("PASS_WITH_WARNINGS" if findings else "PASS")
 
