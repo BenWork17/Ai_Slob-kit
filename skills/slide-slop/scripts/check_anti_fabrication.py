@@ -832,7 +832,8 @@ def run_audit(
         findings.extend(_audit_pptx_text(pptx_path, corpus, final=final))
 
     hard_count = sum(1 for f in findings if f.get("severity") == "CRITICAL" or f.get("layer") == "hard_gate")
-    score = compute_score(findings, judge_scores={"structure": 2, "tone": 2})
+    # Audit status and the judge verdict are independent: this check supplies findings, not a judge review.
+    score = compute_score(findings, target_file=pptx_path or None)
     status = "BLOCKED" if hard_count > 0 else ("PASS_WITH_WARNINGS" if findings else "PASS")
 
     rules = {}
