@@ -95,12 +95,21 @@ def test_render_math_png() -> tuple[int, int, list[str]]:
         else:
             failures.append("render_math_png: " + msg)
 
+    # Formula mapper must stay pinned to Minh's render_math_png setup (dejavuserif, 300 DPI).
+    check(
+        fm.DEFAULT_FONTSET == rmp.MATH_FONT == "dejavuserif"
+        and fm.DEFAULT_DPI == rmp.DPI == 300
+        and fm.SAFE_MATH_FONTSETS == ("dejavuserif",),
+        f"mapper drifted from Minh font setup: {fm.DEFAULT_FONTSET}, {fm.DEFAULT_DPI}, {fm.SAFE_MATH_FONTSETS}",
+    )
+
     with tempfile.TemporaryDirectory() as td:
         td_path = Path(td)
         out1 = td_path / "rho.png"
         meta = fm.render_formula_png(r"\rho_t = C_t/A \geq \theta", out1)
         check(out1.exists() and out1.stat().st_size > 0, "PNG file was not written")
         check(meta["dpi"] == 300 and meta["transparent"] is True, f"bad meta dpi/transparent: {meta}")
+        check(meta.get("fontset") == "dejavuserif", f"fontset not reported from Minh setup: {meta}")
         check(meta["width"] > 0 and meta["height"] > 0, f"bad dimensions: {meta}")
         im = Image.open(out1)
         check(im.mode == "RGBA", f"expected RGBA, got {im.mode}")
@@ -108,6 +117,16 @@ def test_render_math_png() -> tuple[int, int, list[str]]:
         check(alpha_extrema[0] == 0 and alpha_extrema[1] > 0, f"image is not transparent: {alpha_extrema}")
         dpi_info = im.info.get("dpi")
         check(bool(dpi_info) and abs(float(dpi_info[0]) - 300.0) <= 1.0, f"PNG dpi info mismatch: {dpi_info}")
+
+        # Vietnamese glyphs must render through Minh's dejavuserif setup (never a cm/stix fallback).
+        out_vn = td_path / "vietnamese.png"
+        meta_vn = fm.render_formula_png(r"\text{Mật độ} = C_t/A", out_vn)
+        im_vn = Image.open(out_vn)
+        check(
+            out_vn.exists() and im_vn.mode == "RGBA" and im_vn.getchannel("A").getextrema()[1] > 0,
+            "Vietnamese formula did not render via Minh's font setup",
+        )
+        check(meta_vn.get("fontset") == "dejavuserif" and meta_vn["dpi"] == 300, f"bad VN meta: {meta_vn}")
 
         # Multi-line formulas stack vertically into one PNG.
         out2 = td_path / "stack.png"
@@ -124,8 +143,8 @@ def test_render_math_png() -> tuple[int, int, list[str]]:
             raised = True
         check(raised and not bad_out.exists(), "invalid formula did not fail cleanly")
 
-        # Option validation.
-        for kwargs in ({"dpi": 10}, {"fontset": "unknown"}, {"color": "not-a-color"}):
+        # Option validation (fontset/DPI are pinned to Minh's renderer).
+        for kwargs in ({"dpi": 10}, {"dpi": 150}, {"fontset": "unknown"}, {"fontset": "cm"}, {"color": "not-a-color"}):
             bad = False
             try:
                 fm.render_formula_png("x = 1", td_path / "opt.png", **kwargs)
@@ -364,6 +383,117 @@ def test_pptx_html_integration() -> tuple[int, int, list[str]]:
     return passed, total, failures
 
 
+def _style_formula_spec(style_id: str, *, corporate: bool = False) -> dict:
+    spec = _sample_spec()
+    spec["style_id"] = style_id
+    default_layout = "statement" if style_id == "western-keynote" else "bullets"
+    for sl in spec["slides"]:
+        if sl.get("layout") == "cover":
+            sl["speaker_notes"] = "Ghi chú mở đầu: nêu bối cảnh báo cáo."
+            continue
+        if sl.get("index") in {2, 3, 4}:
+            sl["layout"] = default_layout
+            sl["speaker_notes"] = f"Ghi chú giải thích công thức slide {sl['index']}."
+    if corporate:
+        spec["brand"] = {"corporate_theme": "enterprise-minimal-light"}
+    return spec
+
+
+def test_all_styles_formula_rendering() -> tuple[int, int, list[str]]:
+    """Every active style must render mapped formulas in PPTX + HTML via Minh's setup."""
+    passed = 0
+    total = 0
+    failures: list[str] = []
+    formula_glyphs = ("ρ", "Σ", "√", "Ĉ", "ĉ", "θ")
+
+    def check(cond: bool, msg: str) -> None:
+        nonlocal passed, total
+        total += 1
+        if cond:
+            passed += 1
+        else:
+            failures.append("all_styles: " + msg)
+
+    from pptx import Presentation
+    import re as _re
+
+    cases = [
+        ("standard-clean", False, 0),
+        ("academic-defense", False, 1),  # OMML equations in AlternateContent + PNG fallback
+        ("jp-corporate", False, 0),
+        ("consulting-mbb", False, 0),
+        ("western-keynote", False, 0),
+        ("western-keynote", True, 0),  # corporate enterprise profile
+    ]
+    for style_id, corporate, expect_omml in cases:
+        tag = f"{style_id}{' corporate' if corporate else ''}"
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            spec = _style_formula_spec(style_id, corporate=corporate)
+            out_pptx = td_path / "deck.pptx"
+            res = pa.build_pptx(spec, out_path=str(out_pptx), math_out_dir=td_path / "math")
+            check(res["status"] == "SAVED" and out_pptx.exists(), f"{tag}: pptx not saved: {res}")
+            math_warnings = [
+                w for w in res["warnings"]
+                if "kept as a picture, not editable" not in w.lower()
+                and ("math_png_path" in w or "math_latex" in w or "formula" in w.lower())
+            ]
+            check(not math_warnings, f"{tag}: formula warnings: {math_warnings}")
+            assets = res.get("math_assets") or []
+            check(len(assets) >= 3, f"{tag}: expected >=3 math assets, got {len(assets)}")
+            check(
+                all(a.get("dpi") == 300 and a.get("fontset") == "dejavuserif" for a in assets),
+                f"{tag}: assets not pinned to Minh's 300dpi/dejavuserif setup",
+            )
+
+            prs = Presentation(str(out_pptx))
+            check(len(prs.slides) == 4, f"{tag}: slide count={len(prs.slides)}")
+            for slide_idx in (1, 2):  # slides 2 and 3 (0-based) carry formulas
+                slide = prs.slides[slide_idx]
+                xml = slide.shapes._spTree.xml
+                has_pic = "<p:pic" in xml and "a:blip" in xml
+                has_omml = "<m:oMath" in xml or "oMathPara" in xml
+                if expect_omml and slide_idx == 2:
+                    # Slide 3 has one explicit formula -> editable OMML + PNG fallback.
+                    check(has_omml and has_pic, f"{tag} slide 3: expected OMML + PNG fallback")
+                elif expect_omml:
+                    # Slide 2 has two inline formulas -> multiline stacked PNG fallback (OMML is single-line only).
+                    check(has_pic, f"{tag} slide 2: stacked multiline formula PNG fallback missing")
+                else:
+                    check(has_pic, f"{tag} slide {slide_idx + 1}: formula PNG picture missing from PPTX")
+                visible = "\n".join(
+                    sh.text_frame.text for sh in slide.shapes if getattr(sh, "has_text_frame", False)
+                )
+                check(
+                    all(g not in visible for g in formula_glyphs),
+                    f"{tag} slide {slide_idx + 1}: formula glyph leaked in text: {visible[:160]}",
+                )
+
+            out_html = td_path / "preview.html"
+            prev = ha.build_preview(
+                spec,
+                out_html=out_html,
+                out_notes=td_path / "notes.md",
+                math_out_dir=td_path / "html_math",
+            )
+            html = out_html.read_text(encoding="utf-8")
+            check(prev["status"] == "SAVED" and not prev["math_warnings"], f"{tag}: html warnings: {prev['math_warnings']}")
+            embedded_count = html.count('class="math-img"') + html.count('class="formula-image"')
+            check(embedded_count >= 3, f"{tag}: expected >=3 embedded formula images, got {embedded_count}")
+            check(html.count('class="math-missing"') == 0, f"{tag}: math-missing block in HTML")
+            visible_html = _re.sub(r'data:image/[^"\']+', "", html)
+            check(
+                all(g not in visible_html for g in formula_glyphs),
+                f"{tag}: formula glyph leaked into visible HTML text",
+            )
+
+    # Multiline math_latex fallback in the academic HTML path routes through formula_mapper/Minh.
+    multi = ha._academic_formula({"math_latex": "a = b\nc = d"}, "#14181F")
+    check('class="formula-image"' in multi and 'data:image/png;base64,' in multi, f"multiline academic HTML fallback failed: {multi[:120]}")
+
+    return passed, total, failures
+
+
 def test_canva_integration() -> tuple[int, int, list[str]]:
     passed = 0
     total = 0
@@ -568,7 +698,13 @@ def run_all() -> tuple[int, int, list[str]]:
     total_passed = 0
     total_count = 0
     all_failures: list[str] = []
-    for fn in (test_render_math_png, test_formula_mapper_api, test_pptx_html_integration, test_canva_integration):
+    for fn in (
+        test_render_math_png,
+        test_formula_mapper_api,
+        test_pptx_html_integration,
+        test_all_styles_formula_rendering,
+        test_canva_integration,
+    ):
         p, c, fails = fn()
         total_passed += p
         total_count += c

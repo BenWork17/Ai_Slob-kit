@@ -201,6 +201,61 @@ def _add_rich_bullet_paragraphs(slide, left_in: float, top_in: float, width_in: 
     return box
 
 
+def _resolve_math_path(path_str: str) -> Path | None:
+    if not path_str:
+        return None
+    for cand in (Path(path_str), pa.ROOT / path_str):
+        if cand.is_file() and cand.stat().st_size > 0:
+            return cand
+    return None
+
+
+def _draw_math_png(
+    slide,
+    path_str: str,
+    left_in: float,
+    top_in: float,
+    max_w_in: float,
+    max_h_in: float,
+    *,
+    font_family: str,
+    palette: dict[str, str],
+    slide_index: int,
+) -> str | None:
+    """Draw a rendered formula PNG (Minh's render_math_png.py output) fitted inside the box.
+
+    Returns a warning string when the PNG is missing so build_pptx can surface it.
+    """
+    from pptx.util import Inches
+
+    hint = str(path_str or "").strip()
+    if not hint:
+        return None
+    resolved = _resolve_math_path(hint)
+    if resolved is None:
+        _add_rect(
+            slide, left_in, top_in, max_w_in, max_h_in,
+            palette.get("surface", "#141821"), line_hex=palette.get("border", "#2A3140"),
+        )
+        pa.add_textbox(
+            slide, left_in + 0.18, top_in + max_h_in / 2 - 0.22, max_w_in - 0.36, 0.44,
+            "[Missing formula image]", font_family, 14, palette.get("muted", "#9CA3AF"), align="center",
+        )
+        return f"slide {slide_index}: math_png_path '{hint}' not found -> drew placeholder"
+
+    pic = slide.shapes.add_picture(str(resolved), Inches(left_in), Inches(top_in))
+    if pic.width > 0 and pic.height > 0 and max_w_in > 0 and max_h_in > 0:
+        box_w = int(Inches(max_w_in))
+        box_h = int(Inches(max_h_in))
+        scale = min(box_w / float(pic.width), box_h / float(pic.height))
+        new_w = max(1, int(round(pic.width * scale)))
+        new_h = max(1, int(round(pic.height * scale)))
+        pic.width, pic.height = new_w, new_h
+        pic.left = int(Inches(left_in) + max(0, (box_w - new_w) / 2))
+        pic.top = int(Inches(top_in) + max(0, (box_h - new_h) / 2))
+    return None
+
+
 def _is_corporate_mode(spec: dict[str, Any]) -> bool:
     brand = spec.get("brand") or {}
     if brand.get("corporate_theme") or brand.get("brand_kit_path") or brand.get("logo_variants"):
@@ -217,7 +272,7 @@ def _is_corporate_mode(spec: dict[str, Any]) -> bool:
 # Profile A: Strict Western Keynote (10/20/30)
 # ---------------------------------------------------------------------------
 
-def _render_keynote_strict(prs, spec: dict[str, Any], style: dict[str, Any]) -> None:
+def _render_keynote_strict(prs, spec: dict[str, Any], style: dict[str, Any]) -> list[str]:
     palette = dict(style.get("palette") or {})
     bg = palette.get("background", "#0B0D10")
     fg = palette.get("text", "#FFFFFF")
@@ -231,6 +286,11 @@ def _render_keynote_strict(prs, spec: dict[str, Any], style: dict[str, Any]) -> 
     h_in = prs.slide_height / 914400.0
     usable_w = w_in - 2 * x_in
     slides = spec.get("slides") or []
+    warnings: list[str] = []
+    fmt_palette = {
+        "surface": "#141821", "border": "#2A3140", "muted": muted,
+        "text": fg, "accent": accent, "background": bg,
+    }
 
     def _safe_pt(val: float) -> float:
         return max(min_pt, float(val))
@@ -267,6 +327,14 @@ def _render_keynote_strict(prs, spec: dict[str, Any], style: dict[str, Any]) -> 
                 pa.add_textbox(slide, x_in, 3.65, usable_w, 0.75, subtitle, font, _safe_pt(34), accent)
             elif bullets:
                 pa.add_textbox(slide, x_in, 3.65, usable_w, 0.85, bullets[0], font, _safe_pt(34), accent)
+            if sl.get("math_png_path"):
+                warn = _draw_math_png(
+                    slide, str(sl["math_png_path"]), x_in, 4.70, usable_w,
+                    max(0.8, (h_in - 1.20) - 4.70),
+                    font_family=font, palette=fmt_palette, slide_index=idx,
+                )
+                if warn:
+                    warnings.append(warn)
         elif layout == "hero_metric":
             if section:
                 pa.add_textbox(slide, x_in, 0.65, usable_w, 0.55, section.upper(), font, _safe_pt(30), accent, bold=True)
@@ -277,6 +345,14 @@ def _render_keynote_strict(prs, spec: dict[str, Any], style: dict[str, Any]) -> 
             pa.add_textbox(slide, x_in, 2.35, usable_w, 1.70, metric_val, font, _safe_pt(118), accent, bold=True)
             if metric_lbl:
                 pa.add_textbox(slide, x_in, 4.35, usable_w, 0.85, metric_lbl, font, _safe_pt(36), fg)
+            if sl.get("math_png_path"):
+                warn = _draw_math_png(
+                    slide, str(sl["math_png_path"]), x_in, 5.25, usable_w,
+                    max(0.8, (h_in - 1.15) - 5.25),
+                    font_family=font, palette=fmt_palette, slide_index=idx,
+                )
+                if warn:
+                    warnings.append(warn)
         elif layout == "pillars":
             if section:
                 pa.add_textbox(slide, x_in, 0.65, usable_w, 0.55, section.upper(), font, _safe_pt(30), accent, bold=True)
@@ -330,11 +406,41 @@ def _render_keynote_strict(prs, spec: dict[str, Any], style: dict[str, Any]) -> 
                 pa.add_textbox(slide, x_in, 3.65, usable_w, 0.80, subtitle, font, _safe_pt(32), muted)
             elif bullets:
                 pa.add_textbox(slide, x_in, 3.65, usable_w, 0.85, bullets[0], font, _safe_pt(32), accent)
+            if sl.get("math_png_path"):
+                warn = _draw_math_png(
+                    slide, str(sl["math_png_path"]), x_in, 4.65, usable_w,
+                    max(0.8, (h_in - 1.20) - 4.65),
+                    font_family=font, palette=fmt_palette, slide_index=idx,
+                )
+                if warn:
+                    warnings.append(warn)
         else:
             if section:
                 pa.add_textbox(slide, x_in, 0.70, usable_w, 0.55, section.upper(), font, _safe_pt(30), accent, bold=True)
             pa.add_textbox(slide, x_in, 1.55, usable_w, 1.25, title, font, _safe_pt(52), fg, bold=True)
-            if subtitle:
+            math_hint = str(sl.get("math_png_path") or "").strip()
+            if math_hint:
+                cursor_y = 2.90
+                if subtitle:
+                    pa.add_textbox(slide, x_in, cursor_y, usable_w, 0.72, subtitle, font, _safe_pt(30), accent)
+                    cursor_y += 0.80
+                bottom_limit = h_in - 1.60 if citation else h_in - 0.45
+                bullets_h = 1.25 if bullets else 0.0
+                math_h = max(1.10, min(2.20, bottom_limit - cursor_y - bullets_h))
+                warn = _draw_math_png(
+                    slide, math_hint, x_in, cursor_y, usable_w, math_h,
+                    font_family=font, palette=fmt_palette, slide_index=idx,
+                )
+                if warn:
+                    warnings.append(warn)
+                if bullets:
+                    by = cursor_y + math_h + 0.18
+                    _add_lines_text(
+                        slide, x_in, by, usable_w, max(0.55, bottom_limit - by),
+                        [(str(b), _safe_pt(30), fg, False) for b in bullets],
+                        font,
+                    )
+            elif subtitle:
                 pa.add_textbox(slide, x_in, 3.05, usable_w, 0.80, subtitle, font, _safe_pt(32), accent)
             elif bullets:
                 _add_lines_text(
@@ -347,6 +453,8 @@ def _render_keynote_strict(prs, spec: dict[str, Any], style: dict[str, Any]) -> 
             pa.add_textbox(slide, x_in, h_in - 1.05, usable_w, 0.55, citation, font, _safe_pt(30), muted)
 
         pa.set_notes(slide, str(sl.get("speaker_notes") or ""))
+
+    return warnings
 
 
 # ---------------------------------------------------------------------------
@@ -1046,7 +1154,7 @@ def _render_ndr_slide(slide, prs, sl: dict[str, Any], brand_ctx: dict[str, Any],
     pa.set_notes(slide, str(sl.get("speaker_notes") or ""))
 
 
-def _render_corporate(prs, spec: dict[str, Any], style: dict[str, Any]) -> None:
+def _render_corporate(prs, spec: dict[str, Any], style: dict[str, Any]) -> list[str]:
     brand_ctx = ble.resolve_corporate_brand(spec, style)
     pal = brand_ctx["palette"]
     font = brand_ctx["font_family"]
@@ -1058,6 +1166,7 @@ def _render_corporate(prs, spec: dict[str, Any], style: dict[str, Any]) -> None:
     w_in = prs.slide_width / 914400.0
     h_in = prs.slide_height / 914400.0
     usable_w = w_in - 2 * margin
+    warnings: list[str] = []
 
     dark_theme = theme in {"nvidia-gtc-dark", "apple-bento-dark", "ndr-dark-2026"} or ble.relative_luminance(
         pal.get("background", "#FFFFFF")
@@ -1096,6 +1205,10 @@ def _render_corporate(prs, spec: dict[str, Any], style: dict[str, Any]) -> None:
         c_alert = "#FF6B6B" if is_dark else pal.get("alert", "#B91C1C")
         c_soft = "#262626" if is_dark else pal.get("accent_soft", "#EFF6FF")
         accent_on_fill = "#000000" if is_dark and ble.contrast_ratio("#000000", c_accent) >= 4.5 else "#FFFFFF"
+        corp_math_palette = {
+            "surface": c_bg, "border": c_border, "muted": c_muted,
+            "text": c_fg, "accent": c_accent, "background": bg,
+        }
 
         pa.set_slide_background(slide, bg)
 
@@ -1442,10 +1555,41 @@ def _render_corporate(prs, spec: dict[str, Any], style: dict[str, Any]) -> None:
         else:
             body_y = _corp_header(slide, prs, sl, brand_ctx, logo_info, is_dark)
             body_h = h_in - 0.78 - body_y
-            if sl.get("table") and sl["table"].get("headers") and sl["table"].get("rows"):
+            math_hint = str(sl.get("math_png_path") or "").strip()
+            has_table = bool(sl.get("table") and sl["table"].get("headers") and sl["table"].get("rows"))
+            has_chart = bool(sl.get("chart") and sl["chart"].get("labels") and sl["chart"].get("values"))
+            if math_hint and not has_table and not has_chart:
+                box_h = min(max(1.40, body_h - 0.05), 3.30)
+                if sl.get("bullets"):
+                    gap = 0.35
+                    left_w = usable_w * 0.50
+                    right_w = usable_w - left_w - gap
+                    _add_rect(slide, margin, body_y + 0.05, left_w, box_h, c_bg, line_hex=c_border)
+                    warn = _draw_math_png(
+                        slide, math_hint, margin + 0.18, body_y + 0.20,
+                        left_w - 0.36, max(0.90, box_h - 0.30),
+                        font_family=font, palette=corp_math_palette, slide_index=idx,
+                    )
+                    if warn:
+                        warnings.append(warn)
+                    _add_lines_text(
+                        slide, margin + left_w + gap, body_y + 0.20, right_w, max(1.0, body_h - 0.30),
+                        [("•  " + str(b), 14, c_fg, False) for b in sl["bullets"][:4]],
+                        font, space_after_pt=8,
+                    )
+                else:
+                    _add_rect(slide, margin, body_y + 0.05, usable_w, box_h, c_bg, line_hex=c_border)
+                    warn = _draw_math_png(
+                        slide, math_hint, margin + 0.20, body_y + 0.20,
+                        usable_w - 0.40, max(0.90, box_h - 0.30),
+                        font_family=font, palette=corp_math_palette, slide_index=idx,
+                    )
+                    if warn:
+                        warnings.append(warn)
+            elif has_table:
                 pa.add_table(slide, margin, body_y, usable_w, min(body_h, 4.3), sl["table"],
                              {"palette": pal, "font_family": font})
-            elif sl.get("chart") and sl["chart"].get("labels") and sl["chart"].get("values"):
+            elif has_chart:
                 before_shapes = len(slide.shapes)
                 pa.add_bar_chart(slide, margin, body_y, usable_w, min(body_h, 4.3), sl["chart"],
                                  {"palette": pal, "font_family": font})
@@ -1461,13 +1605,14 @@ def _render_corporate(prs, spec: dict[str, Any], style: dict[str, Any]) -> None:
 
         pa.set_notes(slide, str(sl.get("speaker_notes") or ""))
 
+    return warnings
 
-def render(prs, spec: dict[str, Any], style: dict[str, Any]) -> None:
+
+def render(prs, spec: dict[str, Any], style: dict[str, Any]) -> list[str]:
     """Entry point called by pptx_adapter.build_pptx()."""
     if _is_corporate_mode(spec):
-        _render_corporate(prs, spec, style)
-    else:
-        _render_keynote_strict(prs, spec, style)
+        return _render_corporate(prs, spec, style)
+    return _render_keynote_strict(prs, spec, style)
 
 
 def build_plan(slide: dict[str, Any], style: dict[str, Any]) -> pa.ZonePlan:

@@ -43,7 +43,10 @@ from render_math_png import (  # noqa: E402
     render_math_png as _upstream_render_math_png,
 )
 
-SAFE_MATH_FONTSETS = ("dejavuserif", "dejavusans", "cm", "stix", "stixsans")
+# Minh's render_math_png.py pins MATH_FONT="dejavuserif" because cm/stix lack Vietnamese
+# glyphs (and cm drops bold Greek) and renders at a fixed 300 DPI. Keep this bridge on that
+# single setup so formulas never fall back to a fontset that breaks Vietnamese/Greek text.
+SAFE_MATH_FONTSETS = (DEFAULT_FONTSET,)
 LINE_GAP_FACTOR = 0.12
 
 
@@ -57,15 +60,21 @@ def render_formula_png(
     fontset: str = DEFAULT_FONTSET,
     transparent: bool = True,
 ) -> dict[str, Any]:
-    """Render single- or multi-line LaTeX via upstream ``render_math_png`` (300 DPI RGBA)."""
+    """Render single- or multi-line LaTeX via Minh's ``render_math_png`` (300 DPI RGBA, dejavuserif)."""
     try:
         dpi_i = int(dpi)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"dpi must be an integer, got {dpi!r}") from exc
-    if not 72 <= dpi_i <= 1200:
-        raise ValueError(f"dpi must be between 72 and 1200, got {dpi_i}")
+    if dpi_i != DEFAULT_DPI:
+        raise ValueError(
+            f"dpi is fixed at {DEFAULT_DPI} by Minh's render_math_png.py (got {dpi_i}); "
+            "do not request another DPI."
+        )
     if fontset not in SAFE_MATH_FONTSETS:
-        raise ValueError(f"Unsupported fontset {fontset!r}; allowed: {SAFE_MATH_FONTSETS}")
+        raise ValueError(
+            f"Unsupported fontset {fontset!r}; Minh's render_math_png.py pins MATH_FONT={DEFAULT_FONTSET!r} "
+            "so Vietnamese and Greek glyphs never drop."
+        )
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(color)):
         raise ValueError(f"color must look like #14181F, got {color!r}")
     if not transparent:
@@ -85,6 +94,7 @@ def render_formula_png(
             "height": int(res["height_px"]),
             "bytes": target.stat().st_size,
             "dpi": int(res["dpi"]),
+            "fontset": DEFAULT_FONTSET,
             "lines": lines,
             "transparent": True,
         }
@@ -124,6 +134,7 @@ def render_formula_png(
         "height": total_h,
         "bytes": len(data),
         "dpi": DEFAULT_DPI,
+        "fontset": DEFAULT_FONTSET,
         "lines": lines,
         "transparent": True,
     }
@@ -831,6 +842,21 @@ def map_slide_spec_math(
     detected_count = 0
     out_base = Path(out_dir) if out_dir is not None else DEFAULT_MATH_OUT_DIR
 
+    if fontset not in SAFE_MATH_FONTSETS:
+        raise ValueError(
+            f"Unsupported fontset {fontset!r}; Minh's render_math_png.py pins MATH_FONT={DEFAULT_FONTSET!r} "
+            "so Vietnamese and Greek glyphs never drop."
+        )
+    try:
+        dpi_i = int(dpi)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"dpi must be an integer, got {dpi!r}") from exc
+    if dpi_i != DEFAULT_DPI:
+        raise ValueError(
+            f"dpi is fixed at {DEFAULT_DPI} by Minh's render_math_png.py (got {dpi_i}); "
+            "do not request another DPI."
+        )
+
     if not isinstance(spec.get("slides"), list):
         return {
             "spec": spec,
@@ -942,7 +968,7 @@ def map_slide_spec_math(
                 "formulas": formulas,
                 "rendered": False,
                 "reused": True,
-                "dpi": dpi,
+                "dpi": dpi_i,
                 "fontset": fontset,
                 "transparent": True,
             })
@@ -963,7 +989,7 @@ def map_slide_spec_math(
                 "formulas": [],
                 "rendered": False,
                 "reused": True,
-                "dpi": dpi,
+                "dpi": dpi_i,
                 "fontset": fontset,
                 "transparent": True,
             })
@@ -979,7 +1005,7 @@ def map_slide_spec_math(
         # Deterministic output path unless an explicit custom path already points at a different valid formula.
         filename = _math_png_filename(
             f"{combined_latex}|{slide_color}",
-            dpi=int(dpi),
+            dpi=dpi_i,
             fontset=fontset,
             color=slide_color,
         )
@@ -996,7 +1022,7 @@ def map_slide_spec_math(
             "path": display_path,
             "latex": combined_latex,
             "formulas": formulas,
-            "dpi": int(dpi),
+            "dpi": dpi_i,
             "fontset": fontset,
             "transparent": True,
             "rendered": False,
@@ -1029,7 +1055,7 @@ def map_slide_spec_math(
             rendered = render_formula_png(
                 combined_latex,
                 out_path,
-                dpi=dpi,
+                dpi=dpi_i,
                 fontsize=fontsize,
                 color=slide_color,
                 fontset=fontset,
@@ -1093,8 +1119,8 @@ def main(argv: list[str] | None = None) -> int:
     p_map.add_argument("--out", default=".anti-slop/slide_spec_math.json")
     p_map.add_argument("--out-dir", default="")
     p_map.add_argument("--color", default="")
-    p_map.add_argument("--fontset", default=DEFAULT_FONTSET)
-    p_map.add_argument("--dpi", type=int, default=DEFAULT_DPI)
+    p_map.add_argument("--fontset", default=DEFAULT_FONTSET, help=f"Pinned to Minh's MATH_FONT ({DEFAULT_FONTSET}).")
+    p_map.add_argument("--dpi", type=int, default=DEFAULT_DPI, help=f"Pinned to Minh's renderer DPI ({DEFAULT_DPI}).")
     p_map.add_argument("--no-detect-inline", action="store_true")
     p_map.add_argument("--no-render", action="store_true")
     p_map.add_argument("--force", action="store_true")

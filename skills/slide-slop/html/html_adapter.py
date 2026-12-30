@@ -585,24 +585,22 @@ def _academic_formula(sl: dict[str, Any], color: str) -> str:
     supplied = sl.get("math_png_path")
     if supplied:
         try:
-            picture = embedded(Path(supplied))
+            picture = embedded(_resolve_asset_path(str(supplied)))
             if picture:
                 return picture
         except OSError:
             pass
     if sl.get("math_latex"):
-        from render_math_png import MathRenderError, render_math_png
-
         try:
             work = ROOT / ".anti-slop"
             work.mkdir(exist_ok=True)
             with TemporaryDirectory(prefix="html-formula-", dir=work) as scratch:
                 path = Path(scratch) / "formula.png"
-                render_math_png(sl["math_latex"], path, color=color)
+                fm.render_formula_png(str(sl["math_latex"]), path, color=color)
                 picture = embedded(path)
                 if picture:
                     return picture
-        except (MathRenderError, OSError):
+        except (ValueError, OSError):
             pass
     return '<p class="chart-warning">Không thể hiển thị công thức từ dữ liệu nguồn.</p>'
 

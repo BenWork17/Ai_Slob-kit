@@ -264,14 +264,19 @@ def _validate_spec_for_payload(slide_spec: dict[str, Any], final: bool = False) 
     return warnings, errors
 
 
+def _spec_math_color(slide_spec: dict[str, Any]) -> str:
+    brand = slide_spec.get("brand") or {}
+    palette = brand.get("palette_override") or brand.get("palette") or {}
+    return str(palette.get("text") or fm.DEFAULT_COLOR)
+
+
 def _prepare_spec_for_canva(
     slide_spec: dict[str, Any],
     *,
     render_math: bool = True,
     math_out_dir: str | Path | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
-    brand_palette = ((slide_spec.get("brand") or {}).get("palette_override") or {})
-    math_color = str(brand_palette.get("text") or fm.DEFAULT_COLOR)
+    math_color = _spec_math_color(slide_spec)
     res = fm.map_slide_spec_math(
         slide_spec,
         out_dir=math_out_dir,
@@ -1358,7 +1363,12 @@ def verify_canva_design(
     """Audit a Canva read-design snapshot against slide_spec/source for anti-slop violations."""
     style_id = str(slide_spec.get("style_id") or (slide_spec.get("template") or {}).get("style_id") or "standard-clean")
     rules = _load_style_anti_rules(style_id)
-    math_mapping = fm.map_slide_spec_math(slide_spec, render=False, detect_inline=True)
+    math_mapping = fm.map_slide_spec_math(
+        slide_spec,
+        render=False,
+        detect_inline=True,
+        color=_spec_math_color(slide_spec),
+    )
     mapped_spec = math_mapping["spec"]
     math_assets = [a for a in (math_mapping.get("math_assets") or []) if isinstance(a, dict)]
     parsed = _parse_canva_read(canva_read)
@@ -1960,7 +1970,12 @@ def main() -> None:
         if args.spec:
             spec_for_plan = _read_json(args.spec)
             if isinstance(spec_for_plan, dict):
-                math_assets = fm.map_slide_spec_math(spec_for_plan, render=False, detect_inline=True).get("math_assets") or []
+                math_assets = fm.map_slide_spec_math(
+                    spec_for_plan,
+                    render=False,
+                    detect_inline=True,
+                    color=_spec_math_color(spec_for_plan),
+                ).get("math_assets") or []
         plan = plan_canva_sequence(sel, prof, has_canva_mcp=not args.no_canva_mcp, math_assets=math_assets)
         _write_json(args.out, plan)
         print(json.dumps(plan, ensure_ascii=False, indent=2))
