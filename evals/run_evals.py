@@ -37,16 +37,26 @@ def test_slide_template() -> tuple[int, int]:
     return passed, total
 
 
+def test_formula_mapping() -> tuple[int, int]:
+    import run_formula_mapping_evals  # noqa: E402
+    passed, total, failures = run_formula_mapping_evals.run_all()
+    for f in failures:
+        print(f"[FAIL] {f}")
+    return passed, total
+
+
 def main() -> None:
     passed, total = test_router()
     print(f"[ROUTER] {passed}/{total} cases passed")
     tpl_passed, tpl_total = test_slide_template()
     print(f"[SLIDE_TEMPLATE] {tpl_passed}/{tpl_total} checks passed")
+    fm_passed, fm_total = test_formula_mapping()
+    print(f"[FORMULA_MAPPING] {fm_passed}/{fm_total} checks passed")
     score_suite = unittest.defaultTestLoader.discover(str(ROOT / "evals" / "score_cases"))
     score_result = unittest.TextTestRunner(stream=sys.stdout).run(score_suite)
     score_ok = score_result.wasSuccessful()
     print(f"[SCORE_ENGINE] {score_result.testsRun} cases: {'PASS' if score_ok else 'FAIL'}")
-    if passed < total or tpl_passed < tpl_total or not score_ok:
+    if passed < total or tpl_passed < tpl_total or fm_passed < fm_total or not score_ok:
         sys.exit(1)
     print("[PASS] All Sprint 1 core evals passed.")
 

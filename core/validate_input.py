@@ -82,6 +82,7 @@ def validate_request_detailed(payload: Any, *, check_paths: bool = False) -> dic
     style_id = normalized.get("style_id")
     layout_style_id = payload.get("layout_style_id")
     use_default = payload.get("use_default")
+    require_style_confirmation = payload.get("require_style_confirmation")
     brief = _clean_str(normalized.get("brief"))
     target_path = _clean_str(normalized.get("target_path"))
     evidence_dir = _clean_str(normalized.get("evidence_dir"))
@@ -95,6 +96,9 @@ def validate_request_detailed(payload: Any, *, check_paths: bool = False) -> dic
 
     if "use_default" in payload and not isinstance(use_default, bool):
         errors.append("use_default: Phải là boolean (true/false).")
+
+    if "require_style_confirmation" in payload and not isinstance(require_style_confirmation, bool):
+        errors.append("require_style_confirmation: Phải là boolean (true/false).")
 
     if mode == "FIX" and not target_path:
         msg = "target_path: Bắt buộc khi mode=FIX."

@@ -20,6 +20,7 @@ import copy
 import importlib.util
 import json
 import re
+import sys
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -31,6 +32,8 @@ ROOT = Path(__file__).resolve().parents[3]
 SKILL_DIR = Path(__file__).resolve().parents[1]
 STYLES_DIR = SKILL_DIR / "styles"
 LAYOUTS_DIR = SKILL_DIR / "layouts"
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ASPECT_RATIOS: dict[str, tuple[float, float]] = {
     "16:9": (13.333, 7.5),
@@ -314,6 +317,30 @@ def default_build_plan(slide: dict[str, Any], style: dict[str, Any]) -> ZonePlan
     if slide.get("layout") == "closing":
         return ZonePlan(template="closing", slots={"main": "title", "meta": "subtitle"})
 
+    if slide.get("math_png_path"):
+        has_bullets = bool(slide.get("bullets"))
+        has_table = bool(slide.get("table"))
+        has_chart = bool(slide.get("chart"))
+        has_images = bool(slide.get("images"))
+        has_hero = bool(slide.get("hero_metric"))
+        extras = [k for k in ("callout", "quote", "code_block") if slide.get(k)]
+        if has_bullets and not any([has_table, has_chart, has_images, has_hero]):
+            return ZonePlan(template="two_col", slots={"left": ["math_png_path"], "right": ["bullets"] + extras})
+        if has_bullets and has_images and not any([has_table, has_chart, has_hero]):
+            return ZonePlan(
+                template="two_col_wide_left",
+                slots={"left": ["bullets"], "right": ["images", "math_png_path"] + extras},
+            )
+        if has_bullets and has_table and not any([has_chart, has_images, has_hero]):
+            return ZonePlan(template="two_col", slots={"left": ["bullets", "math_png_path"], "right": ["table"] + extras})
+        if has_bullets and has_chart and not any([has_table, has_images, has_hero]):
+            return ZonePlan(template="two_col", slots={"left": ["bullets", "math_png_path"], "right": ["chart"] + extras})
+        main_items = ["math_png_path"]
+        for k in ("bullets", "table", "chart", "hero_metric", "images", "quote", "code_block", "callout"):
+            if slide.get(k):
+                main_items.append(k)
+        return ZonePlan(template="single", slots={"main": main_items})
+
     if slide.get("table"):
         items = ["table"] + (["callout"] if slide.get("callout") else [])
         return ZonePlan(template="single", slots={"main": items})
@@ -321,9 +348,6 @@ def default_build_plan(slide: dict[str, Any], style: dict[str, Any]) -> ZonePlan
     if slide.get("chart") and slide.get("hero_metric"):
         left_items = ["hero_metric"] + (["bullets"] if slide.get("bullets") else [])
         return ZonePlan(template="metric_chart", slots={"primary_left": left_items, "primary_right": ["chart"]})
-
-    if slide.get("math_png_path") and slide.get("bullets"):
-        return ZonePlan(template="two_col", slots={"left": ["math_png_path"], "right": ["bullets"]})
 
     if slide.get("chart") and slide.get("bullets"):
         return ZonePlan(template="two_col", slots={"left": ["bullets"], "right": ["chart"]})
@@ -576,12 +600,23 @@ def _add_bar_chart(slide, rect: tuple[float, float, float, float], chart_dict: d
         pass
 
 
+def _resolve_asset_path(path_str: str) -> Path:
+    p = Path(path_str)
+    if p.exists():
+        return p
+    if not p.is_absolute():
+        alt = ROOT / p
+        if alt.exists():
+            return alt
+    return p
+
+
 def _add_image_safe(slide, rect: tuple[float, float, float, float], img_info: dict[str, Any], brand: dict[str, Any]) -> None:
     _, _, MSO_SHAPE, _, Inches, _ = _require_pptx()
     l_in, t_in, max_w_in, max_h_in = rect
     path = img_info.get("path", "")
-    if path and Path(path).exists():
-        pic = slide.shapes.add_picture(path, Inches(l_in), Inches(t_in))
+    if path and _resolve_asset_path(str(path)).exists():
+        pic = slide.shapes.add_picture(str(_resolve_asset_path(str(path))), Inches(l_in), Inches(t_in))
         max_w, max_h = Inches(max_w_in), Inches(max_h_in)
         if pic.width > 0 and pic.height > 0:
             scale = min(max_w / pic.width, max_h / pic.height)
@@ -856,6 +891,12 @@ def render_deck(
 
         is_cover_or_closing = plan.template in {"cover", "closing"}
         _draw_chrome(slide, prs, sl, meta, brand, total, is_cover_or_closing)
+        if sl.get("math_png_path"):
+            mp = _resolve_asset_path(str(sl["math_png_path"]))
+            if not mp.exists():
+                warnings.append(
+                    f"slide {sl['index']}: math_png_path '{sl['math_png_path']}' not found -> will draw placeholder"
+                )
 
         rendered_keys: set[str] = set()
         body_pt = float((brand.get("layout") or {}).get("body_pt", 16))
@@ -923,10 +964,27 @@ def _load_layout_module(style_id: str):
     return mod, module_name
 
 
-def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: bool = False) -> dict[str, Any]:
+def build_pptx(
+    raw_spec: dict[str, Any],
+    out_path: str | None = None,
+    dry_run: bool = False,
+    math_out_dir: str | Path | None = None,
+) -> dict[str, Any]:
     style, style_warns = load_style(raw_spec.get("style_id") or "standard-clean")
     spec, spec_warns = resolve_defaults(raw_spec, style)
     warnings = style_warns + spec_warns
+    from formula_mapper import map_slide_spec_math
+    palette_text = str(((spec.get("brand") or {}).get("palette") or {}).get("text") or DEFAULT_PALETTE["text"])
+    math_res = map_slide_spec_math(
+        spec,
+        out_dir=math_out_dir,
+        render=not dry_run,
+        detect_inline=True,
+        color=palette_text,
+    )
+    spec = math_res["spec"]
+    math_assets = math_res["math_assets"]
+    warnings.extend(math_res["warnings"])
     target_out = Path(out_path or spec["output_path"])
 
     mod, module_name = _load_layout_module(spec["style_id"])
@@ -941,6 +999,7 @@ def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: b
             "warnings": warnings + plan_warns,
             "zone_plans": zone_plans,
             "resolved_spec": spec,
+            "math_assets": math_assets,
         }
 
     prs = new_presentation(spec)
@@ -963,7 +1022,13 @@ def build_pptx(raw_spec: dict[str, Any], out_path: str | None = None, dry_run: b
 
     target_out.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(target_out))
-    return {"status": "SAVED", "output_path": str(target_out), "layout_used": used_layout, "warnings": warnings}
+    return {
+        "status": "SAVED",
+        "output_path": str(target_out),
+        "layout_used": used_layout,
+        "warnings": warnings,
+        "math_assets": math_assets,
+    }
 
 
 def main() -> None:
@@ -971,10 +1036,16 @@ def main() -> None:
     parser.add_argument("--spec", required=True, help="Path to slide_spec JSON file.")
     parser.add_argument("--out", default="", help="Output .pptx path (overrides spec.output_path).")
     parser.add_argument("--dry-run", action="store_true", help="Resolve defaults, zone plans & warnings without writing PPTX.")
+    parser.add_argument("--math-out-dir", default="", help="Optional output dir for rendered formula PNGs (default: .anti-slop/math).")
     args = parser.parse_args()
 
     raw_spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
-    result = build_pptx(raw_spec, out_path=args.out or None, dry_run=args.dry_run)
+    result = build_pptx(
+        raw_spec,
+        out_path=args.out or None,
+        dry_run=args.dry_run,
+        math_out_dir=args.math_out_dir or None,
+    )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

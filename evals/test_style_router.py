@@ -865,6 +865,204 @@ def build_all_results() -> list[dict[str, Any]]:
 
     results.append(_run_case("PRI-17", "15_priority_and_skills", "All 7 SKILL.md files enforce router + retry + priority", "skills/*/SKILL.md", _skills_attached_check))
 
+    # ------------------------------------------------------------------
+    # 16. Explicit Canva + style confirmation gate (never silently default)
+    # ------------------------------------------------------------------
+    academic_brief = "Báo cáo bảo vệ đồ án tốt nghiệp: thực nghiệm mô hình học sâu, công thức LaTeX và bảng kết quả"
+    pitch_brief = "Pitch gọi vốn vòng Seed cho nền tảng SaaS quản lý chuỗi cung ứng, 10 slide sân khấu ít chữ tối giản"
+    canva_design = "DAHfL1p0oO8"
+    canva_url = "https://www.canva.com/design/DAHfL1p0oO8/edit"
+
+    results.extend([
+        _route_case(
+            "CAN-01",
+            "16_canva_style_confirmation",
+            "Explicit Canva design + style auto + clear academic brief -> DISAMBIGUATE style question",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": academic_brief, "canva_design_id": canva_design, "template_source": "canva"},
+            "DISAMBIGUATE", None,
+            extra_check=lambda r: (
+                r.get("retry_required") is True
+                and r.get("requires_style_confirmation") is True
+                and r.get("resolved_canva_id") == canva_design
+                and r.get("resolved_template_source") == "canva_design"
+                and r.get("resolution_source") == "explicit_canva"
+                and "resolved_style_id" not in r
+                and any(q.get("field") == "style_id" and q.get("blocking") is True for q in (r.get("clarification_questions") or []))
+                and {c.get("style_id") for c in (r.get("candidates") or [])} >= {"standard-clean", "jp-corporate", "academic-defense", "western-keynote"},
+                "explicit_canva preserved, blocking style_id question, 4 active style candidates",
+            ),
+        ),
+        _route_case(
+            "CAN-02",
+            "16_canva_style_confirmation",
+            "Retry with explicit style_id + same Canva design -> ROUTED with Canva preserved",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": academic_brief, "canva_design_id": canva_design, "style_id": "academic-defense", "template_source": "canva"},
+            "ROUTED", "academic-defense",
+            extra_check=lambda r: (
+                r.get("resolved_canva_id") == canva_design
+                and r.get("resolved_template_source") == "canva_design"
+                and (r.get("template_selection") or {}).get("selected_id") == canva_design
+                and (r.get("template_selection") or {}).get("mapped_style_id") == "academic-defense"
+                and r.get("priority_source") == "user_prompt",
+                "canva id + mapped style preserved",
+            ),
+        ),
+        _route_case(
+            "CAN-03",
+            "16_canva_style_confirmation",
+            "Explicit Canva + layout_style_id resolves ambiguous prompt via layout priority",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": "x", "layout_style_id": "academic-defense", "canva_design_id": canva_design, "template_source": "auto"},
+            "ROUTED", "academic-defense",
+            extra_check=lambda r: (
+                r.get("priority_source") == "layout" and r.get("resolved_canva_id") == canva_design and r.get("resolution_source") == "explicit_canva",
+                "priority=layout, canva preserved",
+            ),
+        ),
+        _route_case(
+            "CAN-04",
+            "16_canva_style_confirmation",
+            "Explicit Canva + use_default=True resolves fallback with priority default",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": "x", "use_default": True, "canva_design_id": canva_design, "template_source": "auto"},
+            "ROUTED", "standard-clean",
+            extra_check=lambda r: (
+                r.get("priority_source") == "default" and r.get("resolved_canva_id") == canva_design and r.get("resolution_source") == "explicit_canva",
+                "priority=default, canva preserved",
+            ),
+        ),
+        _route_case(
+            "CAN-05",
+            "16_canva_style_confirmation",
+            "Explicit Canva + require_style_confirmation + clear pitch -> DISAMBIGUATE recommending western-keynote",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": pitch_brief, "canva_design_id": canva_design, "require_style_confirmation": True},
+            "DISAMBIGUATE", None,
+            extra_check=lambda r: (
+                r.get("recommended_style_id") == "western-keynote"
+                and r.get("requires_style_confirmation") is True
+                and r.get("resolved_canva_id") == canva_design,
+                "recommended=western-keynote, canva preserved",
+            ),
+        ),
+        _route_case(
+            "CAN-06",
+            "16_canva_style_confirmation",
+            "Non-Canva + require_style_confirmation + clear academic brief -> DISAMBIGUATE with style question",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": "Báo cáo bảo vệ đồ án tốt nghiệp thực nghiệm học sâu", "require_style_confirmation": True},
+            "DISAMBIGUATE", None,
+            extra_check=lambda r: (
+                r.get("recommended_style_id") == "academic-defense"
+                and r.get("requires_style_confirmation") is True
+                and any(q.get("field") == "style_id" and q.get("blocking") is True for q in (r.get("clarification_questions") or [])),
+                "recommended=academic-defense, blocking style_id question",
+            ),
+        ),
+        _route_case(
+            "CAN-07",
+            "16_canva_style_confirmation",
+            "Explicit Canva + require_style_confirmation + layout_style_id still forces DISAMBIGUATE",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": "Báo cáo bảo vệ đồ án tốt nghiệp thực nghiệm học sâu", "layout_style_id": "academic-defense", "canva_design_id": canva_design, "require_style_confirmation": True},
+            "DISAMBIGUATE", None,
+            extra_check=lambda r: (
+                r.get("recommended_style_id") == "academic-defense"
+                and r.get("resolved_canva_id") == canva_design
+                and r.get("requires_style_confirmation") is True,
+                "recommended=academic-defense, canva preserved",
+            ),
+        ),
+        _route_case(
+            "CAN-08",
+            "16_canva_style_confirmation",
+            "Explicit Canva URL only + style auto -> DISAMBIGUATE preserving URL",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": "Báo cáo tổng kết", "canva_url": canva_url, "template_source": "auto"},
+            "DISAMBIGUATE", None,
+            extra_check=lambda r: (
+                r.get("resolved_canva_id") == canva_url
+                and r.get("resolved_template_source") == "canva_design"
+                and r.get("resolution_source") == "explicit_canva",
+                "canva_url preserved, DISAMBIGUATE",
+            ),
+        ),
+        _route_case(
+            "CAN-09",
+            "16_canva_style_confirmation",
+            "Explicit Canva + explicit style_id standard-clean routes immediately",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": academic_brief, "style_id": "standard-clean", "canva_design_id": canva_design, "template_source": "auto"},
+            "ROUTED", "standard-clean",
+            extra_check=lambda r: (
+                r.get("priority_source") == "user_prompt"
+                and r.get("resolved_canva_id") == canva_design
+                and (r.get("template_selection") or {}).get("mapped_style_id") == "standard-clean",
+                "priority=user_prompt, canva preserved",
+            ),
+        ),
+        _route_case(
+            "CAN-10",
+            "16_canva_style_confirmation",
+            "DISAMBIGUATE surfaces backlog_styles + note for consulting-mbb",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": "Báo cáo tổng kết", "canva_design_id": canva_design, "template_source": "auto"},
+            "DISAMBIGUATE", None,
+            extra_check=lambda r: (
+                any(b.get("style_id") == "consulting-mbb" for b in (r.get("backlog_styles") or []))
+                and any("consulting-mbb" in str(q.get("note") or "") for q in (r.get("clarification_questions") or [])),
+                "backlog_styles includes consulting-mbb",
+            ),
+        ),
+        _route_case(
+            "CAN-11",
+            "16_canva_style_confirmation",
+            "require_style_confirmation + use_default=True still allows explicit default confirmation",
+            {"output_type": "slide", "mode": "GUARD", "language": "vi", "brief": "x", "require_style_confirmation": True, "use_default": True},
+            "ROUTED", "standard-clean",
+            extra_check=lambda r: (r.get("priority_source") == "default", "priority=default"),
+        ),
+        _validate_case(
+            "CAN-12", "16_canva_style_confirmation", "Validator accepts boolean require_style_confirmation",
+            {"mode": "GUARD", "output_type": "slide", "brief": "ok", "require_style_confirmation": True},
+            True,
+        ),
+        _validate_case(
+            "CAN-13", "16_canva_style_confirmation", "Validator rejects non-bool require_style_confirmation",
+            {"mode": "GUARD", "output_type": "slide", "brief": "ok", "require_style_confirmation": "yes"},
+            False, expect_error_substr="require_style_confirmation",
+        ),
+    ])
+
+    def _cli_canva_confirm() -> tuple[bool, Any, str]:
+        proc = _cli_run([
+            "core/route_request.py", "--output", "slide", "--mode", "GUARD", "--lang", "vi",
+            "--brief", "Báo cáo bảo vệ đồ án tốt nghiệp thực nghiệm học sâu",
+            "--canva-design-id", "DAHfL1p0oO8", "--require-style-confirmation", "--validate",
+        ])
+        parsed = json.loads(proc.stdout)
+        ok = (
+            proc.returncode == 0
+            and parsed.get("status") == "DISAMBIGUATE"
+            and parsed.get("resolved_canva_id") == "DAHfL1p0oO8"
+            and parsed.get("requires_style_confirmation") is True
+            and any(q.get("field") == "style_id" for q in (parsed.get("clarification_questions") or []))
+        )
+        return ok, parsed, "rc=0, DISAMBIGUATE, canva preserved, style_id clarification"
+
+    def _cli_canva_explicit_style() -> tuple[bool, Any, str]:
+        proc = _cli_run([
+            "core/route_request.py", "--output", "slide", "--mode", "GUARD", "--lang", "vi",
+            "--brief", "Báo cáo bảo vệ đồ án tốt nghiệp thực nghiệm học sâu",
+            "--canva-design-id", "DAHfL1p0oO8", "--style", "academic-defense", "--validate",
+        ])
+        parsed = json.loads(proc.stdout)
+        ok = (
+            proc.returncode == 0
+            and parsed.get("status") == "ROUTED"
+            and parsed.get("resolved_style_id") == "academic-defense"
+            and parsed.get("resolved_canva_id") == "DAHfL1p0oO8"
+            and parsed.get("resolved_template_source") == "canva_design"
+        )
+        return ok, parsed, "rc=0, ROUTED academic-defense, canva preserved"
+
+    results.extend([
+        _run_case("CAN-14", "16_canva_style_confirmation", "CLI --require-style-confirmation forces style question with explicit Canva", "--canva-design-id DAHfL1p0oO8 --require-style-confirmation", _cli_canva_confirm),
+        _run_case("CAN-15", "16_canva_style_confirmation", "CLI explicit --style with explicit Canva routes and preserves Canva", "--canva-design-id DAHfL1p0oO8 --style academic-defense", _cli_canva_explicit_style),
+    ])
+
     return results
 
 

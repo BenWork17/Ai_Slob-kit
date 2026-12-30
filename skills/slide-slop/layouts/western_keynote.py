@@ -1476,6 +1476,13 @@ def build_plan(slide: dict[str, Any], style: dict[str, Any]) -> pa.ZonePlan:
         return pa.ZonePlan(template="cover", slots={"title": "title", "subtitle": "subtitle"})
     if slide.get("layout") == "closing":
         return pa.ZonePlan(template="closing", slots={"main": "title"})
+    if slide.get("math_png_path"):
+        if slide.get("bullets"):
+            return pa.ZonePlan(template="two_col", slots={"left": ["math_png_path"], "right": ["bullets"]})
+        return pa.ZonePlan(
+            template="single",
+            slots={"main": ["math_png_path"] + [k for k in ("callout", "quote", "images") if slide.get(k)]},
+        )
     if slide.get("quote"):
         return pa.ZonePlan(template="single", slots={"main": ["quote"]})
     if slide.get("hero_metric") and slide.get("chart"):

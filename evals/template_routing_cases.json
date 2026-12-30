@@ -150,7 +150,25 @@
   },
   {
     "id": "T11",
-    "name": "Explicit Canva template reference passes directly",
+    "name": "Explicit Canva template + explicit style_id routes with Canva preserved",
+    "input": {
+      "output_type": "slide",
+      "mode": "GUARD",
+      "language": "vi",
+      "brief": "Báo cáo tổng kết chiến lược",
+      "style_id": "academic-defense",
+      "canva_template_id": "BT_DEMO_001",
+      "template_source": "auto"
+    },
+    "expected_status": "ROUTED",
+    "expected_style": "academic-defense",
+    "expected_resolution_source": "explicit_style",
+    "expected_template_source": "canva_brand_template",
+    "expected_canva_id": "BT_DEMO_001"
+  },
+  {
+    "id": "T12",
+    "name": "Explicit Canva template + style auto must disambiguate style (never silent standard-clean)",
     "input": {
       "output_type": "slide",
       "mode": "GUARD",
@@ -159,8 +177,103 @@
       "canva_template_id": "BT_DEMO_001",
       "template_source": "auto"
     },
-    "expected_status": "ROUTED",
+    "expected_status": "DISAMBIGUATE",
     "expected_resolution_source": "explicit_canva",
-    "expected_template_source": "canva_brand_template"
+    "expected_template_source": "canva_brand_template",
+    "expected_canva_id": "BT_DEMO_001",
+    "expected_requires_style_confirmation": true,
+    "expected_style_question": true
+  },
+  {
+    "id": "T13",
+    "name": "Explicit Canva design + academic brief + style auto disambiguates with recommendation",
+    "input": {
+      "output_type": "slide",
+      "mode": "GUARD",
+      "language": "vi",
+      "brief": "Báo cáo bảo vệ đồ án tốt nghiệp: thực nghiệm mô hình học sâu, công thức LaTeX và bảng kết quả",
+      "canva_design_id": "DAHfL1p0oO8",
+      "template_source": "canva"
+    },
+    "expected_status": "DISAMBIGUATE",
+    "expected_resolution_source": "explicit_canva",
+    "expected_template_source": "canva_design",
+    "expected_canva_id": "DAHfL1p0oO8",
+    "expected_recommended_style": "academic-defense",
+    "expected_requires_style_confirmation": true,
+    "expected_style_question": true
+  },
+  {
+    "id": "T14",
+    "name": "Explicit Canva design + layout_style_id resolves ambiguous prompt via layout tier",
+    "input": {
+      "output_type": "slide",
+      "mode": "GUARD",
+      "language": "vi",
+      "brief": "x",
+      "layout_style_id": "academic-defense",
+      "canva_design_id": "DAHfL1p0oO8",
+      "template_source": "auto"
+    },
+    "expected_status": "ROUTED",
+    "expected_style": "academic-defense",
+    "expected_priority_source": "layout",
+    "expected_resolution_source": "explicit_canva",
+    "expected_template_source": "canva_design",
+    "expected_canva_id": "DAHfL1p0oO8"
+  },
+  {
+    "id": "T15",
+    "name": "Explicit Canva design + use_default resolves fallback with priority default",
+    "input": {
+      "output_type": "slide",
+      "mode": "GUARD",
+      "language": "vi",
+      "brief": "x",
+      "use_default": true,
+      "canva_design_id": "DAHfL1p0oO8",
+      "template_source": "auto"
+    },
+    "expected_status": "ROUTED",
+    "expected_style": "standard-clean",
+    "expected_priority_source": "default",
+    "expected_resolution_source": "explicit_canva",
+    "expected_template_source": "canva_design",
+    "expected_canva_id": "DAHfL1p0oO8"
+  },
+  {
+    "id": "T16",
+    "name": "require_style_confirmation forces style question even with clear pitch brief",
+    "input": {
+      "output_type": "slide",
+      "mode": "GUARD",
+      "language": "vi",
+      "brief": "Pitch gọi vốn vòng Seed cho nền tảng SaaS quản lý chuỗi cung ứng, 10 slide sân khấu ít chữ tối giản",
+      "require_style_confirmation": true
+    },
+    "expected_status": "DISAMBIGUATE",
+    "expected_recommended_style": "western-keynote",
+    "expected_requires_style_confirmation": true,
+    "expected_style_question": true
+  },
+  {
+    "id": "T17",
+    "name": "require_style_confirmation forces asking even with layout_style_id + explicit Canva",
+    "input": {
+      "output_type": "slide",
+      "mode": "GUARD",
+      "language": "vi",
+      "brief": "Báo cáo bảo vệ đồ án tốt nghiệp thực nghiệm học sâu",
+      "layout_style_id": "academic-defense",
+      "canva_design_id": "DAHfL1p0oO8",
+      "require_style_confirmation": true
+    },
+    "expected_status": "DISAMBIGUATE",
+    "expected_resolution_source": "explicit_canva",
+    "expected_template_source": "canva_design",
+    "expected_canva_id": "DAHfL1p0oO8",
+    "expected_recommended_style": "academic-defense",
+    "expected_requires_style_confirmation": true,
+    "expected_style_question": true
   }
 ]

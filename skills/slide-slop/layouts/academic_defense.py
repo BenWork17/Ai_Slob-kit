@@ -24,9 +24,28 @@ def build_plan(slide: dict, style: dict) -> ZonePlan:
         return ZonePlan(template="closing", slots={"main": "title", "meta": "subtitle"})
     if slide.get("math_latex") or slide.get("math_png_path"):
         formula = "math_png_path" if slide.get("math_png_path") else "math_latex"
-        if slide.get("bullets"):
-            return ZonePlan(template="two_col", slots={"left": [formula], "right": ["bullets"]})
-        return ZonePlan(template="single", slots={"main": [formula]})
+        has_bullets = bool(slide.get("bullets"))
+        has_table = bool(slide.get("table"))
+        has_chart = bool(slide.get("chart"))
+        has_images = bool(slide.get("images"))
+        has_hero = bool(slide.get("hero_metric"))
+        extras = [k for k in ("callout", "quote", "code_block") if slide.get(k)]
+        if has_bullets and not any([has_table, has_chart, has_images, has_hero]):
+            return ZonePlan(template="two_col", slots={"left": [formula], "right": ["bullets"] + extras})
+        if has_bullets and has_images and not any([has_table, has_chart, has_hero]):
+            return ZonePlan(
+                template="two_col_wide_left",
+                slots={"left": ["bullets"], "right": ["images", formula] + extras},
+            )
+        if has_bullets and has_table and not any([has_chart, has_images, has_hero]):
+            return ZonePlan(template="two_col", slots={"left": ["bullets", formula], "right": ["table"] + extras})
+        if has_bullets and has_chart and not any([has_table, has_images, has_hero]):
+            return ZonePlan(template="two_col", slots={"left": ["bullets", formula], "right": ["chart"] + extras})
+        main_items = [formula]
+        for k in ("bullets", "table", "chart", "hero_metric", "images", "quote", "code_block", "callout"):
+            if slide.get(k):
+                main_items.append(k)
+        return ZonePlan(template="single", slots={"main": main_items})
     if slide.get("chart") and slide.get("bullets"):
         return ZonePlan(template="two_col", slots={"left": ["chart"], "right": ["bullets"]})
     if slide.get("table"):

@@ -47,6 +47,7 @@ for _p in (str(ROOT), str(SKILL_DIR / "scripts")):
         sys.path.insert(0, _p)
 
 from core.score_engine import compute_score  # noqa: E402
+import formula_mapper as fm  # noqa: E402
 
 GLOBAL_RULES_PATH = ROOT / "contracts" / "global_anti_slop.yaml"
 AF_RULES_PATH = SKILL_DIR / "references" / "anti_fabrication_rules.yaml"
@@ -209,6 +210,10 @@ def _summarize_slide_extras(sl: dict[str, Any]) -> list[str]:
         extras.append(f"Table ({len(tbl.get('rows') or [])} rows): headers={tbl.get('headers')}")
     if sl.get("source_citation"):
         extras.append(f"Source: {sl['source_citation']}")
+    if sl.get("math_png_path"):
+        extras.append(
+            "Formula is rendered as a separate transparent PNG image; insert the math image asset instead of retyping formula text."
+        )
     return extras
 
 
@@ -234,14 +239,47 @@ def _validate_spec_for_payload(slide_spec: dict[str, Any], final: bool = False) 
             errors.append(msg)
         else:
             warnings.append(msg + " (allowed in draft, forbidden in final).")
-    if RAW_LATEX_RE.search(serialized):
-        warnings.append("slide_spec contains raw LaTeX; render to math_png_path before final Canva generation.")
+    visible_formula_spans = fm.collect_visible_formula_spans(slide_spec)
+    raw_latex_items = [sp for sp in visible_formula_spans if sp.get("kind") == "raw_latex"]
+    unicode_items = [sp for sp in visible_formula_spans if sp.get("kind") != "raw_latex"]
+    if raw_latex_items:
+        slides_with = sorted({int(sp["slide"]) for sp in raw_latex_items})
+        msg = f"slide_spec contains raw LaTeX on slide(s) {slides_with}; render to math_png_path before final Canva generation."
+        if final:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
+    if unicode_items:
+        slides_with = sorted({int(sp["slide"]) for sp in unicode_items})
+        msg = f"slide_spec contains unrendered Unicode formula text on slide(s) {slides_with}; map through render_math_png to math_png_path."
+        if final:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
 
     tmpl = slide_spec.get("template") if isinstance(slide_spec.get("template"), dict) else {}
     sm = str(tmpl.get("surface_mode") or "").strip().lower()
     if not sm or sm in {"ask", "unknown"}:
         warnings.append("surface_mode is not set; ask user light/dark/mixed when setting up a new deck/brand.")
     return warnings, errors
+
+
+def _prepare_spec_for_canva(
+    slide_spec: dict[str, Any],
+    *,
+    render_math: bool = True,
+    math_out_dir: str | Path | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
+    brand_palette = ((slide_spec.get("brand") or {}).get("palette_override") or {})
+    math_color = str(brand_palette.get("text") or fm.DEFAULT_COLOR)
+    res = fm.map_slide_spec_math(
+        slide_spec,
+        out_dir=math_out_dir,
+        render=render_math,
+        detect_inline=True,
+        color=math_color,
+    )
+    return res["spec"], res["math_assets"], res["warnings"]
 
 
 def build_create_design_payload(
@@ -251,9 +289,20 @@ def build_create_design_payload(
     brand_kit_id: str | None = None,
     reference_ids: list[str] | None = None,
     final: bool = False,
+    math_out_dir: str | Path | None = None,
+    render_math: bool = True,
 ) -> dict[str, Any]:
     """Build payload matching the Canva MCP `create-design` tool schema exactly."""
+    mapped_spec, math_assets, math_warnings = _prepare_spec_for_canva(
+        slide_spec, render_math=render_math, math_out_dir=math_out_dir
+    )
+    slide_spec = mapped_spec
     warnings, errors = _validate_spec_for_payload(slide_spec, final=final)
+    warnings = list(math_warnings) + warnings
+    if math_assets and not render_math:
+        warnings.insert(0, "Math rendering disabled (--no-math-render); formula PNG paths were planned but not written to disk.")
+    if final and any("failed to render formula PNG" in w for w in math_warnings):
+        errors.append("One or more slide formulas failed to render to math_png_path; fix before final Canva generation.")
     slides = list(slide_spec.get("slides") or [])
     meta = dict(slide_spec.get("meta") or {})
     aspects = str(slide_spec.get("aspect_ratio") or "16:9")
@@ -350,6 +399,7 @@ def build_create_design_payload(
     return {
         "mode": "create-design",
         "payload": payload,
+        "math_assets": math_assets,
         "warnings": warnings,
         "errors": errors,
         "checks": {
@@ -358,6 +408,7 @@ def build_create_design_payload(
             "has_brand_kit_id": bool(kit_id),
             "reference_count": len(dedup_refs),
             "format": fmt,
+            "math_asset_count": len(math_assets),
         },
     }
 
@@ -580,6 +631,144 @@ def _resolve_fields_from_spec(
                     asset_map[nm] = str(aid)
                     asset_map[Path(nm).stem] = str(aid)
 
+    # Math formula image lookup (explicitly provided asset IDs only — never fabricate).
+    math_asset_map_raw = slide_spec.get("math_asset_map") if isinstance(slide_spec.get("math_asset_map"), dict) else {}
+    math_asset_map: dict[str, str] = {}
+    for k, v in math_asset_map_raw.items():
+        if isinstance(v, dict):
+            aid = v.get("asset_id") or v.get("math_asset_id") or v.get("canva_asset_id") or v.get("id")
+            if aid:
+                math_asset_map[str(k).strip().lower()] = str(aid)
+        elif v:
+            math_asset_map[str(k).strip().lower()] = str(v)
+
+    def _norm_key(value: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "_", str(value or "").strip().lower()).strip("_")
+
+    normalized_math_map: dict[str, str] = {}
+    stem_math_map: dict[str, str] = {}
+    for mk, mv in math_asset_map.items():
+        normalized_math_map[_norm_key(mk)] = mv
+        stem = Path(mk).stem.lower()
+        if stem:
+            stem_math_map[stem] = mv
+
+    def _math_map_lookup(*keys: str) -> str | None:
+        for k in keys:
+            if not k:
+                continue
+            kl = str(k).strip().lower()
+            if not kl:
+                continue
+            if kl in math_asset_map:
+                return math_asset_map[kl]
+            nk = _norm_key(kl)
+            if nk and nk in normalized_math_map:
+                return normalized_math_map[nk]
+            stem = Path(kl).stem.lower()
+            if stem and stem in stem_math_map:
+                return stem_math_map[stem]
+        return None
+
+    def _math_direct_field_asset(fname: str) -> str | None:
+        return _math_map_lookup(fname, _norm_key(fname))
+
+    math_slide_by_no: dict[int, tuple[int, dict[str, Any]]] = {}
+    for pos, sl in enumerate(slides, start=1):
+        try:
+            sl_no = int(sl.get("index") or pos)
+        except (TypeError, ValueError):
+            sl_no = pos
+        math_slide_by_no[pos] = (sl_no, sl)
+        math_slide_by_no.setdefault(sl_no, (sl_no, sl))
+
+    def _math_entry_for_slide(sl_no: int, sl: dict[str, Any]) -> dict[str, Any] | None:
+        p = str(sl.get("math_png_path") or "").strip()
+        for entry in (slide_spec.get("math_assets") or []):
+            if not isinstance(entry, dict):
+                continue
+            try:
+                eno = int(entry.get("slide") or entry.get("index") or 0)
+            except (TypeError, ValueError):
+                eno = 0
+            epath = str(entry.get("path") or entry.get("math_png_path") or "").strip()
+            if eno == sl_no or (p and epath and epath == p):
+                aid = (
+                    entry.get("asset_id")
+                    or entry.get("math_asset_id")
+                    or entry.get("canva_asset_id")
+                    or entry.get("id")
+                )
+                merged = dict(entry)
+                if aid:
+                    merged["asset_id"] = str(aid)
+                return merged
+        return None
+
+    def _math_slide_asset_id(sl_no: int, sl: dict[str, Any]) -> str | None:
+        for key in ("math_asset_id", "math_png_asset_id", "formula_asset_id"):
+            if sl.get(key):
+                return str(sl[key])
+        ma = sl.get("math_asset")
+        if isinstance(ma, dict):
+            aid = ma.get("asset_id") or ma.get("id")
+            if aid:
+                return str(aid)
+        entry = _math_entry_for_slide(sl_no, sl)
+        if isinstance(entry, dict) and entry.get("asset_id"):
+            return str(entry["asset_id"])
+        mp = str(sl.get("math_png_path") or "").strip()
+        return _math_map_lookup(
+            mp,
+            Path(mp).stem if mp else "",
+            f"slide_{sl_no}_math",
+            f"math_{sl_no}",
+            f"formula_{sl_no}",
+            f"equation_{sl_no}",
+        )
+
+    def _is_math_slide(sl_no: int, sl: dict[str, Any], aid: str | None) -> bool:
+        return bool(aid or sl.get("math_png_path") or sl.get("math_latex"))
+
+    def _find_math_slide_for_field(fname: str) -> tuple[int, dict[str, Any], str | None] | None:
+        norm = _norm_key(fname)
+        target_no: int | None = None
+        m = re.match(
+            r"^(?:slide|page|section|item)_(\d+)_(?:math(?:_png|_image)?|formula(?:_png|_image)?|equation(?:_png|_image)?|math_block|formula_block)$",
+            norm,
+        )
+        if not m:
+            m = re.match(r"^(?:math|formula|equation)(?:_slide)?_(\d+)(?:_png|_image)?$", norm)
+        if not m:
+            m = re.match(r"^[a-z]+_(\d+)_(?:math|formula|equation)(?:_png|_image)?$", norm)
+        if m:
+            target_no = int(m.group(1))
+        if target_no is not None:
+            if target_no not in math_slide_by_no:
+                return None
+            sl_no, sl = math_slide_by_no[target_no]
+            aid = _math_slide_asset_id(sl_no, sl) or _math_map_lookup(norm)
+            if not _is_math_slide(sl_no, sl, aid):
+                return None
+            return (sl_no, sl, aid)
+        if re.fullmatch(r"(?:math|formula|equation)(?:_png|_image|_block)?", norm):
+            first = next(
+                ((no, s) for no, s in math_slide_by_no.values() if _is_math_slide(no, s, _math_slide_asset_id(no, s))),
+                None,
+            )
+            if first:
+                sl_no, sl = first
+                aid = _math_slide_asset_id(sl_no, sl) or _math_map_lookup(norm)
+                return (sl_no, sl, aid)
+            return None
+        low = fname.strip().lower()
+        for no, sl in math_slide_by_no.values():
+            mp = str(sl.get("math_png_path") or "").strip()
+            if mp and low in {mp.lower(), Path(mp).name.lower(), Path(mp).stem.lower()}:
+                aid = _math_slide_asset_id(no, sl) or _math_map_lookup(low)
+                return (no, sl, aid)
+        return None
+
     data: dict[str, dict[str, Any]] = {}
     filled: list[str] = []
     unfilled: list[str] = []
@@ -741,6 +930,7 @@ def _resolve_fields_from_spec(
 
         if ftype in {"image", "video"}:
             asset_id = None
+            url_prefill_warned = False
             if fname in asset_map:
                 asset_id = asset_map[fname]
             elif fname in explicit_map:
@@ -753,6 +943,16 @@ def _resolve_fields_from_spec(
                     warnings.append(
                         f"Field '{fname}' received URL instead of asset_id; upload via upload-asset-from-url first."
                     )
+                    url_prefill_warned = True
+            if not asset_id:
+                direct_aid = _math_direct_field_asset(fname)
+                if direct_aid:
+                    asset_id = direct_aid
+            math_match = None
+            if not asset_id:
+                math_match = _find_math_slide_for_field(fname)
+                if math_match and math_match[2]:
+                    asset_id = math_match[2]
             if asset_id:
                 # Slide schema note: video placeholder may report as image; use explicit field_map type if supplied
                 val_type = ftype
@@ -761,6 +961,14 @@ def _resolve_fields_from_spec(
                 data[fname] = {"type": val_type, "asset_id": asset_id}
                 filled.append(fname)
             else:
+                if math_match and not url_prefill_warned:
+                    sl_no, sl, _aid = math_match
+                    mpath = sl.get("math_png_path") or "(pending formula image)"
+                    warnings.append(
+                        f"Field '{fname}' targets rendered formula image on slide {sl_no} ('{mpath}') "
+                        "but no Canva asset_id was provided; upload the PNG via create-upload-url + "
+                        "upload-asset-from-url (or set math_asset_map / slide math_asset_id) first."
+                    )
                 unfilled.append(fname)
             continue
 
@@ -797,9 +1005,20 @@ def build_autofill_payload(
     field_map: dict[str, Any] | None = None,
     allow_update_in_place: bool = False,
     final: bool = False,
+    math_out_dir: str | Path | None = None,
+    render_math: bool = True,
 ) -> dict[str, Any]:
     """Build payload matching Canva MCP `autofill-design` schema with exact field names."""
+    mapped_spec, math_assets, math_warnings = _prepare_spec_for_canva(
+        slide_spec, render_math=render_math, math_out_dir=math_out_dir
+    )
+    slide_spec = mapped_spec
     warnings, errors = _validate_spec_for_payload(slide_spec, final=final)
+    warnings = list(math_warnings) + warnings
+    if math_assets and not render_math:
+        warnings.insert(0, "Math rendering disabled (--no-math-render); formula PNG paths were planned but not written to disk.")
+    if final and any("failed to render formula PNG" in w for w in math_warnings):
+        errors.append("One or more slide formulas failed to render to math_png_path; fix before final Canva generation.")
     fields = _extract_dataset_fields(dataset_schema)
 
     if not brand_template_id and not design_id:
@@ -813,13 +1032,14 @@ def build_autofill_payload(
             "mode": "autofill-design",
             "can_autofill": False,
             "payload": {},
+            "math_assets": math_assets,
             "filled_fields": [],
             "unfilled_fields": [],
             "placeholder_risk_fields": [],
             "unknown_fields": [],
             "warnings": warnings,
             "errors": errors,
-            "checks": {"dataset_fields_count": 0, "filled_count": 0},
+            "checks": {"dataset_fields_count": 0, "filled_count": 0, "math_asset_count": len(math_assets)},
         }
 
     data, filled, unfilled, placeholder_risk, unknown_fields, map_warns = _resolve_fields_from_spec(
@@ -855,6 +1075,7 @@ def build_autofill_payload(
         "mode": "autofill-design",
         "can_autofill": bool(data),
         "payload": payload,
+        "math_assets": math_assets,
         "filled_fields": filled,
         "unfilled_fields": unfilled,
         "placeholder_risk_fields": placeholder_risk,
@@ -866,6 +1087,7 @@ def build_autofill_payload(
             "filled_count": len(filled),
             "unfilled_count": len(unfilled),
             "unknown_fields_count": len(unknown_fields),
+            "math_asset_count": len(math_assets),
         },
     }
 
@@ -996,7 +1218,12 @@ def _parse_canva_read(canva_read: Any) -> dict[str, Any]:
 
 def _visible_slide_text(sl: dict[str, Any]) -> str:
     parts: list[str] = []
-    for k in ("title", "subtitle", "callout", "code_block", "math_latex", "source_citation"):
+    # math_latex is provenance once a rendered math_png_path is attached;
+    # formulas are inserted as images, not editable text.
+    keys = ["title", "subtitle", "callout", "code_block", "source_citation"]
+    if sl.get("math_latex") and not sl.get("math_png_path"):
+        keys.append("math_latex")
+    for k in keys:
         if sl.get(k):
             parts.append(str(sl[k]))
     for b in sl.get("bullets") or []:
@@ -1131,6 +1358,9 @@ def verify_canva_design(
     """Audit a Canva read-design snapshot against slide_spec/source for anti-slop violations."""
     style_id = str(slide_spec.get("style_id") or (slide_spec.get("template") or {}).get("style_id") or "standard-clean")
     rules = _load_style_anti_rules(style_id)
+    math_mapping = fm.map_slide_spec_math(slide_spec, render=False, detect_inline=True)
+    mapped_spec = math_mapping["spec"]
+    math_assets = [a for a in (math_mapping.get("math_assets") or []) if isinstance(a, dict)]
     parsed = _parse_canva_read(canva_read)
     pages: list[str] = parsed["pages"]
     all_text = parsed["all_text"]
@@ -1183,7 +1413,7 @@ def verify_canva_design(
         findings.append(f)
 
     # --- SLIDE-CANVA-01: significant numbers missing or altered ---
-    spec_numbers = _extract_significant_from_spec(slide_spec)
+    spec_numbers = _extract_significant_from_spec(mapped_spec)
     missing_numbers: list[dict[str, Any]] = []
     for item in spec_numbers:
         # Check match against Canva number candidates or direct pattern with % normalization
@@ -1220,11 +1450,11 @@ def verify_canva_design(
 
     # --- Extra significant numbers appearing in Canva but absent in spec/source ---
     spec_num_cands: set[str] = set()
-    for item in _extract_significant_from_spec(slide_spec):
+    for item in _extract_significant_from_spec(mapped_spec):
         spec_num_cands |= item["cands"]
     # Also include all numbers from spec (even small ones) to avoid flagging normal counts
     all_spec_num_cands: set[str] = set()
-    for sl in slide_spec.get("slides") or []:
+    for sl in mapped_spec.get("slides") or []:
         if isinstance(sl, dict):
             for it in _extract_number_tokens(_visible_slide_text(sl)):
                 all_spec_num_cands |= it["cands"]
@@ -1314,7 +1544,7 @@ def verify_canva_design(
             )
 
     # --- SLIDE-CANVA-04: structural / required fields ---
-    spec_slides = [s for s in (slide_spec.get("slides") or []) if isinstance(s, dict)]
+    spec_slides = [s for s in (mapped_spec.get("slides") or []) if isinstance(s, dict)]
     if pages and len(pages) < len(spec_slides):
         _add(
             "SLIDE-CANVA-04",
@@ -1359,6 +1589,90 @@ def verify_canva_design(
                 "Add source citation text to the page.",
             )
 
+    # --- SLIDE-MATH-02: formulas must be rendered PNG images, never typed formula text ---
+    seen_latex: set[str] = set()
+    raw_latex_hits: list[str] = []
+    for regex in (fm.RAW_LATEX_RE, RAW_LATEX_RE):
+        for m in regex.finditer(all_text or ""):
+            tok = m.group(0).strip()
+            if tok and tok not in seen_latex:
+                seen_latex.add(tok)
+                raw_latex_hits.append(tok)
+    for tok in raw_latex_hits:
+        _add(
+            "SLIDE-MATH-02",
+            "math",
+            "CRITICAL",
+            "hard_gate",
+            "canva design text",
+            f"Raw LaTeX formula text remained in Canva design: '{tok}'",
+            "Remove typed LaTeX and insert the rendered transparent math PNG asset instead (create-upload-url + upload-asset-from-url, then autofill-design/edit-design).",
+        )
+
+    def _compact_formula_text(value: str) -> str:
+        s = unicodedata.normalize("NFKC", str(value or ""))
+        s = s.replace("−", "-").replace("–", "-").replace("—", "-")
+        return re.sub(r"\s+", "", s)
+
+    slide_positions: dict[int, int] = {}
+    for pos, sl in enumerate(mapped_spec.get("slides") or [], start=1):
+        if not isinstance(sl, dict):
+            continue
+        try:
+            sl_no = int(sl.get("index") or pos)
+        except (TypeError, ValueError):
+            sl_no = pos
+        slide_positions.setdefault(sl_no, pos)
+        slide_positions.setdefault(pos, pos)
+
+    strong_glyph_re = re.compile(r"[Σ∑√∫Ĉĉ]|C[\u0302\u0303]")
+    for asset in math_assets:
+        try:
+            sl_no = int(asset.get("slide") or 0)
+        except (TypeError, ValueError):
+            sl_no = 0
+        pos = slide_positions.get(sl_no, sl_no) or sl_no
+        page_text = pages[pos - 1] if 1 <= pos <= len(pages) else all_text
+        compact_page = _compact_formula_text(page_text)
+        candidates: list[str] = []
+        for f in asset.get("formulas") or []:
+            if isinstance(f, dict) and f.get("original"):
+                candidates.append(str(f["original"]))
+        if not candidates and asset.get("latex"):
+            candidates.extend(str(ln) for ln in str(asset["latex"]).splitlines() if ln.strip())
+        seen_originals: set[str] = set()
+        slide_flagged = False
+        for orig in candidates:
+            orig_clean = orig.strip()
+            if fm.looks_like_raw_latex(orig_clean):
+                # Raw LaTeX already has a dedicated CRITICAL finding above.
+                continue
+            comp = _compact_formula_text(orig_clean)
+            if not comp or len(comp) < 3 or orig_clean in seen_originals:
+                continue
+            if comp in compact_page:
+                seen_originals.add(orig_clean)
+                slide_flagged = True
+                _add(
+                    "SLIDE-MATH-02",
+                    "math",
+                    "CRITICAL",
+                    "hard_gate",
+                    f"canva page {pos}",
+                    f"Formula text '{orig_clean}' from slide {pos} appears as editable text in Canva instead of the rendered math PNG.",
+                    "Replace typed formula text with the uploaded transparent formula PNG asset (math_png_path); keep only prose/explanation as text.",
+                )
+        if not slide_flagged and strong_glyph_re.search(page_text or ""):
+            _add(
+                "SLIDE-MATH-02",
+                "math",
+                "WARNING",
+                "script",
+                f"canva page {pos}",
+                "Possible raw Unicode formula glyphs remained as editable text on a slide that should use a rendered math PNG.",
+                "Verify the formula is inserted as an image asset and remove typed formula glyphs from text elements.",
+            )
+
     # Canva read-back supplies audit findings, not an independent judge review.
     score = compute_score(findings)
     hard_gate_failed = bool(score.get("hard_gate_failed"))
@@ -1400,26 +1714,31 @@ def plan_canva_sequence(
     selection: dict[str, Any] | None,
     profile: dict[str, Any] | None = None,
     has_canva_mcp: bool = True,
+    math_assets: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Produce ordered Canva MCP tool steps (or local fallback steps) for a template selection."""
     sel = selection or {}
     prof = profile or {}
+    math_assets = [a for a in (math_assets or []) if isinstance(a, dict)]
+    has_math = bool(math_assets)
     server_url = str(
         ((sel.get("canva_hints") or {}).get("mcp_server_url"))
         or "https://mcp.canva.com/mcp"
     )
     if not has_canva_mcp:
+        local_steps = [
+            {"step": 1, "tool": "local:template_matcher.py", "command": "match-local", "purpose": "Select local archetype/style pack from content profile."},
+            {"step": 2, "tool": "local:pptx_adapter.py", "command": "build_pptx", "purpose": "Render editable .pptx with anti-slop defaults (formulas auto-mapped via formula_mapper + render_math_png)."},
+            {"step": 3, "tool": "local:html_adapter.py", "command": "render_html", "purpose": "Optional offline HTML preview + speaker_notes (embedded math PNGs)."},
+            {"step": 4, "tool": "local:check_anti_fabrication.py", "command": "run_audit", "purpose": "Verify factual integrity and compute Slop Score."},
+        ]
         return {
             "canva_available": False,
             "server_url": server_url,
             "strategy": "local_fallback",
+            "math_assets": math_assets,
             "reason": "Canva MCP tools not available in current session; falling back to local template matcher + PPTX/HTML adapters.",
-            "steps": [
-                {"step": 1, "tool": "local:template_matcher.py", "command": "match-local", "purpose": "Select local archetype/style pack from content profile."},
-                {"step": 2, "tool": "local:pptx_adapter.py", "command": "build_pptx", "purpose": "Render editable .pptx with anti-slop defaults."},
-                {"step": 3, "tool": "local:html_adapter.py", "command": "render_html", "purpose": "Optional offline HTML preview + speaker_notes."},
-                {"step": 4, "tool": "local:check_anti_fabrication.py", "command": "run_audit", "purpose": "Verify factual integrity and compute Slop Score."},
-            ],
+            "steps": local_steps,
         }
 
     steps: list[dict[str, Any]] = []
@@ -1437,31 +1756,68 @@ def plan_canva_sequence(
             "approve_required": approve,
         })
 
+    def _add_math_upload_steps() -> None:
+        if not has_math:
+            return
+        slides_with = ", ".join(str(a.get("slide")) for a in math_assets if a.get("slide") is not None)
+        _add(
+            "create-upload-url",
+            f"Upload {len(math_assets)} rendered formula PNG(s) from math_assets (slides: {slides_with or 'n/a'}) to Canva and capture each returned asset_id; use upload-asset-from-url when a public URL is available.",
+            "math_assets non-empty",
+        )
+        _add(
+            "local:canva_bridge.py",
+            "Record returned formula asset_ids in slide_spec.math_asset_map (or slide math_asset_id) before building the autofill/create payload.",
+            "math_assets non-empty",
+        )
+
     if sel.get("status") == "DISAMBIGUATE":
         _add("ask_user", "Present top Canva/local template candidates and ask user to pick one before creating.", "status == DISAMBIGUATE")
-        return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "steps": steps}
+        return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "math_assets": math_assets, "steps": steps}
 
     if selected_source == "canva_brand_template" and recommended in {"autofill-design", "create-design-from-brand-template"}:
         _add("get-brand-template-dataset", f"Read exact field schema for template {sel.get('selected_id')}.")
         if recommended == "autofill-design":
-            _add("local:canva_bridge.py", "Run `build-payload --mode autofill` to map slide_spec to exact template fields.")
+            _add("local:canva_bridge.py", "Run `build-payload --mode autofill` to map slide_spec to exact template fields (formulas mapped to math_png_path).")
+            _add_math_upload_steps()
             _add("autofill-design", "Merge verified slide content into a new Canva design (never overwrite original).", "data non-empty; approval if bulk/paid", approve=False)
         else:
+            _add_math_upload_steps()
             _add("create-design-from-brand-template", f"Create editable blank copy from brand template {sel.get('selected_id')}.")
-        _add("read-design", "Read generated design text + thumbnails to verify against source (SLIDE-CANVA).")
-        _add("local:canva_bridge.py", "Run `verify --spec ... --canva-read ...` and inspect anti-slop findings.")
-        _add("read-design + edit-design", "If findings exist, open editing transaction, fix text/data, re-verify.", "verify status != PASS", approve=True)
+        _add("read-design", "Read generated design text + thumbnails to verify against source (SLIDE-CANVA + SLIDE-MATH-02).")
+        if has_math:
+            _add(
+                "read-design + edit-design",
+                "If template has no formula image field or typed formula text remains, open an editing transaction, insert uploaded formula PNG assets (math_png_path), remove duplicate typed formula text, then re-read.",
+                "math_assets non-empty and formula image missing or typed formula text present",
+                approve=True,
+            )
+        _add("local:canva_bridge.py", "Run `verify --spec ... --canva-read ...` and inspect anti-slop findings (including SLIDE-MATH-02).")
+        _add(
+            "read-design + edit-design",
+            "If findings exist, open editing transaction, fix text/data (including replacing typed formulas with uploaded PNG assets), re-verify.",
+            "verify status != PASS",
+            approve=True,
+        )
         _add("get-export-formats + export-design", "Optional export (PDF/PNG/PPTX) when user requests local file.", "user requested export")
-        return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "steps": steps}
+        return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "math_assets": math_assets, "steps": steps}
 
     if selected_source == "canva_design":
         _add("read-design", f"Inspect selected Canva design {sel.get('selected_id')} as style baseline.")
-        _add("local:canva_bridge.py", "Run `build-payload --mode create-design` using selected design ID as reference.")
+        _add("local:canva_bridge.py", "Run `build-payload --mode create-design` using selected design ID as reference (formulas mapped to math_png_path).")
+        _add_math_upload_steps()
         _add("create-design", "Generate new presentation from brief + outline + references (avoid overwriting original).", "outline ready")
         _add("get-create-design-async-job", "Poll job only if no UI widget is shown; respect polling_policy.wait_seconds.", "no UI widget shown")
         _add("read-design", "Verify generated text/numbers against slide_spec.")
-        _add("local:canva_bridge.py", "Run `verify` on read-design JSON.")
-        return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "steps": steps}
+        if has_math:
+            _add(
+                "read-design + edit-design",
+                "Insert uploaded formula PNG assets into generated slides and remove any typed formula text.",
+                "math_assets non-empty",
+                approve=True,
+            )
+        _add("local:canva_bridge.py", "Run `verify` on read-design JSON (including SLIDE-MATH-02).")
+        return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "math_assets": math_assets, "steps": steps}
 
     # Default / NO_MATCH / canva_ai_create path
     if needs_brand_kit or sel.get("status") == "NO_MATCH":
@@ -1469,14 +1825,22 @@ def plan_canva_sequence(
     _add("search-brand-templates", f"Search presentation Brand Templates with queries: {queries}", "dataset='non_empty' preferred for autofill; fallback 'any'")
     _add("search-designs", f"Search existing presentation designs with queries: {queries}", "design_types=['presentation']")
     _add("local:template_matcher.py", "Run `rank-canva` on search results to record .anti-slop/template_selection.json.")
-    _add("local:canva_bridge.py", "Run `build-payload --mode create-design` to prepare outline + references.")
+    _add("local:canva_bridge.py", "Run `build-payload --mode create-design` to prepare outline + references (formulas mapped to math_png_path).")
+    _add_math_upload_steps()
     _add("create-design", "Generate presentation from brief + outline + brand_kit_id + references (AI layout matching content).", "no matching Brand Template or selected canva_ai_create")
     _add("get-create-design-async-job", "Poll create-design job if no widget shown; obey polling_policy.wait_seconds.", "no UI widget shown")
     _add("read-design", "Read generated design text + thumbnails for content verification.")
-    _add("local:canva_bridge.py", "Run `verify --spec ... --canva-read ...` to audit numbers, placeholders, banned phrases, titles.")
+    if has_math:
+        _add(
+            "read-design + edit-design",
+            "Insert uploaded formula PNG assets into generated slides and remove any typed formula text.",
+            "math_assets non-empty",
+            approve=True,
+        )
+    _add("local:canva_bridge.py", "Run `verify --spec ... --canva-read ...` to audit numbers, placeholders, banned phrases, titles, and SLIDE-MATH-02.")
     _add("read-design + edit-design", "Fix detected slop or altered numbers inside an editing transaction, then re-verify.", "verify findings non-empty", approve=True)
     _add("get-export-formats + export-design", "Export PDF/PNG/PPTX if requested and supported by plan/connector.", "user requested export")
-    return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "steps": steps}
+    return {"canva_available": True, "server_url": server_url, "strategy": "canva_first", "math_assets": math_assets, "steps": steps}
 
 
 # ---------------------------------------------------------------------------
@@ -1507,6 +1871,8 @@ def main() -> None:
     p_build.add_argument("--field-map", default="", help="Optional JSON mapping field name -> value")
     p_build.add_argument("--allow-update-in-place", action="store_true")
     p_build.add_argument("--final", action="store_true")
+    p_build.add_argument("--math-out-dir", default="", help="Output directory for rendered formula PNGs (default: .anti-slop/math)")
+    p_build.add_argument("--no-math-render", action="store_true", help="Plan math PNG paths without rendering files")
     p_build.add_argument("--out", default=".anti-slop/canva_payload.json")
 
     p_verify = sub.add_parser("verify", help="Audit Canva read-design JSON against slide_spec.")
@@ -1522,6 +1888,7 @@ def main() -> None:
     p_plan.add_argument("--selection", default="")
     p_plan.add_argument("--profile", default="")
     p_plan.add_argument("--no-canva-mcp", action="store_true")
+    p_plan.add_argument("--spec", default="", help="Optional slide_spec.json to detect formula assets for upload steps")
     p_plan.add_argument("--out", default="")
 
     args = parser.parse_args()
@@ -1540,6 +1907,8 @@ def main() -> None:
                 brand_kit_id=args.brand_kit_id or None,
                 reference_ids=args.reference_id,
                 final=args.final,
+                math_out_dir=args.math_out_dir or None,
+                render_math=not args.no_math_render,
             )
         else:
             dataset = _read_json(args.dataset_schema)
@@ -1555,6 +1924,8 @@ def main() -> None:
                 field_map=field_map,
                 allow_update_in_place=args.allow_update_in_place,
                 final=args.final,
+                math_out_dir=args.math_out_dir or None,
+                render_math=not args.no_math_render,
             )
         _write_json(args.out, res)
         print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -1585,7 +1956,12 @@ def main() -> None:
     if args.command == "plan-canva-sequence":
         sel = _read_json(args.selection)
         prof = _read_json(args.profile)
-        plan = plan_canva_sequence(sel, prof, has_canva_mcp=not args.no_canva_mcp)
+        math_assets = None
+        if args.spec:
+            spec_for_plan = _read_json(args.spec)
+            if isinstance(spec_for_plan, dict):
+                math_assets = fm.map_slide_spec_math(spec_for_plan, render=False, detect_inline=True).get("math_assets") or []
+        plan = plan_canva_sequence(sel, prof, has_canva_mcp=not args.no_canva_mcp, math_assets=math_assets)
         _write_json(args.out, plan)
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return

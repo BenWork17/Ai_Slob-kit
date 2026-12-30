@@ -346,40 +346,35 @@ def _build_profile(request: dict[str, Any], template_source: str) -> dict[str, A
     )
 
 
-def _explicit_canva_result(
-    request: dict[str, Any],
-    output_type: str,
-    packs: dict[str, Any],
-    bucket: dict[str, Any],
-    reg: dict[str, Any],
-    profile: dict[str, Any] | None = None,
-) -> dict[str, Any] | None:
-    canva_url = request.get("canva_url")
+def _canva_ref_target(request: dict[str, Any]) -> tuple[str, str, str] | None:
     canva_template_id = request.get("canva_template_id")
     canva_design_id = request.get("canva_design_id")
-    if not (canva_url or canva_template_id or canva_design_id):
-        return None
-
+    canva_url = request.get("canva_url")
     if canva_template_id:
-        source = "canva_brand_template"
-        selected_id = str(canva_template_id)
-        action = "create-design-from-brand-template"
-    elif canva_design_id:
-        source = "canva_design"
-        selected_id = str(canva_design_id)
-        action = "create-design"
-    else:
-        source = "canva_design"
-        selected_id = str(canva_url)
-        action = "create-design"
+        return "canva_brand_template", str(canva_template_id), "create-design-from-brand-template"
+    if canva_design_id:
+        return "canva_design", str(canva_design_id), "create-design"
+    if canva_url:
+        return "canva_design", str(canva_url), "create-design"
+    return None
 
-    raw_style = request.get("style_id", "auto")
-    explicit_style = raw_style.strip().lower() if isinstance(raw_style, str) and raw_style.strip() else "auto"
-    canonical = {sid.lower(): sid for sid in packs}
-    resolved_style = canonical.get(explicit_style, "standard-clean") if explicit_style != "auto" else "standard-clean"
 
-    sel = {
-        "status": "SELECTED",
+def _explicit_canva_selection(
+    request: dict[str, Any],
+    target: tuple[str, str, str],
+    *,
+    reg: dict[str, Any],
+    profile: dict[str, Any] | None = None,
+    resolved_style: str | None = None,
+    status: str = "SELECTED",
+    reasons: list[str] | None = None,
+    clarification_questions: list[dict[str, Any]] | None = None,
+    style_candidates: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    source, selected_id, action = target
+    sel_reasons = list(reasons or [f"Explicit Canva reference provided ({source}={selected_id})"])
+    sel: dict[str, Any] = {
+        "status": status,
         "resolved_mode": request.get("mode", "GUARD"),
         "strategy": "explicit_canva",
         "selected_source": source,
@@ -389,8 +384,8 @@ def _explicit_canva_result(
         "mapped_style_id": resolved_style,
         "match_score": 1.0,
         "margin": 1.0,
-        "reasons": [f"Explicit Canva reference provided ({source}={selected_id})"],
-        "recommended_action": action,
+        "reasons": sel_reasons,
+        "recommended_action": "disambiguate" if status == "DISAMBIGUATE" else action,
         "fallback_used": False,
         "candidates": [
             {
@@ -405,36 +400,302 @@ def _explicit_canva_result(
             }
         ],
     }
+    if style_candidates is not None:
+        sel["style_candidates"] = style_candidates
+    if clarification_questions:
+        sel["clarification_questions"] = clarification_questions
     if profile:
         sel["content_profile_summary"] = _profile_summary(profile)
         sel["canva_hints"] = _canva_hints_from(profile, reg, discovery_required=False)
+    return sel
 
-    res: dict[str, Any] = {
-        "status": "ROUTED",
-        "resolved_mode": request.get("mode", "GUARD"),
-        "resolved_output": output_type,
-        "resolved_style_id": resolved_style,
-        "resolved_template_source": source,
-        "resolved_canva_id": selected_id,
-        "resolution_source": "explicit_canva",
-        "recommended_action": action,
-        "priority_source": "user_prompt",
-        "priority_chain": PRIORITY_CHAIN,
-        "confidence": 1.0,
-        "margin": 1.0,
-        "decision_reason": [f"Explicit Canva reference: {source}={selected_id}"],
-        "skill_entry": "skills/slide-slop/SKILL.md",
-        "style_file": _style_file_for(resolved_style, packs),
-        "fallback_style": bucket.get("fallback", "standard-clean"),
-        "ignored_phrases": [],
-        "score_breakdown": {},
-        "template_strategy": "explicit_canva",
-        "template_selection": sel,
+
+def _style_candidates_from_scoring(
+    scored: list[tuple[float, str, dict[str, Any]]],
+    packs: dict[str, Any],
+    *,
+    recommended_style: str | None = None,
+) -> list[dict[str, Any]]:
+    candidates: list[dict[str, Any]] = []
+    for sc, sid, info in scored:
+        cand: dict[str, Any] = {
+            "style_id": sid,
+            "score": sc,
+            "description": packs[sid].get("description", sid),
+            "matched_triggers": info.get("matched_triggers") or [],
+        }
+        if recommended_style and sid == recommended_style:
+            cand["recommended"] = True
+        candidates.append(cand)
+    if recommended_style:
+        candidates.sort(
+            key=lambda c: (0 if c.get("recommended") else 1, -float(c.get("score") or 0.0), str(c.get("style_id")))
+        )
+    return candidates
+
+
+def _style_clarification_question(
+    candidates: list[dict[str, Any]],
+    *,
+    recommended_style: str | None = None,
+    context: str = "",
+    include_backlog: bool = True,
+) -> dict[str, Any]:
+    options = [
+        f"{c['style_id']} — {c.get('description', '')} (score={float(c.get('score') or 0.0):.2f})"
+        for c in candidates
+    ]
+    question = "Bạn chọn phong cách (style_id) cho bộ slide trước khi dựng?"
+    if context:
+        question = f"{question} {context}"
+    resp: dict[str, Any] = {
+        "id": "Q_STYLE",
+        "stage": "preflight",
+        "field": "style_id",
+        "blocking": True,
+        "question": question,
+        "options": options,
+        "why_blocking": "Chưa có style_id được người dùng chốt; router không tự gán standard-clean.",
     }
+    if recommended_style:
+        resp["suggested_default"] = recommended_style
+    if BACKLOG_STYLES and include_backlog:
+        resp["note"] = (
+            "Style đang backlog trong style_registry.yaml (không chọn trực tiếp trong router): "
+            + "; ".join(f"{sid} — {note}" for sid, note in BACKLOG_STYLES.items())
+        )
+    return resp
+
+
+def _style_disambiguation_result(
+    *,
+    request: dict[str, Any],
+    mode: str,
+    output_type: str,
+    packs: dict[str, Any],
+    scored: list[tuple[float, str, dict[str, Any]]],
+    breakdown: dict[str, dict[str, Any]],
+    top_score: float,
+    margin: float,
+    fallback_style: str,
+    ignored_phrases: list[str],
+    recommended_style: str | None = None,
+    question_context: str = "",
+    template_strategy: str = "local",
+    profile: dict[str, Any] | None = None,
+    canva_hints: dict[str, Any] | None = None,
+    template_selection: dict[str, Any] | None = None,
+    explicit_canva_target: tuple[str, str, str] | None = None,
+) -> dict[str, Any]:
+    candidates = _style_candidates_from_scoring(scored, packs, recommended_style=recommended_style)
+    clar_q = _style_clarification_question(
+        candidates,
+        recommended_style=recommended_style,
+        context=question_context,
+        include_backlog=(output_type == "slide"),
+    )
+    question = "Yêu cầu chưa rõ phong cách — bạn chọn 1 trong các style sau rồi gọi lại router:"
+    if question_context:
+        question = f"{question} {question_context}"
+    res: dict[str, Any] = {
+        "status": "DISAMBIGUATE",
+        "resolved_mode": mode,
+        "resolved_output": output_type,
+        "priority_chain": PRIORITY_CHAIN,
+        "confidence": top_score,
+        "margin": margin,
+        "retry_required": True,
+        "requires_style_confirmation": True,
+        "question": question,
+        "candidates": candidates,
+        "clarification_questions": [clar_q],
+        "fallback_style": fallback_style,
+        "ignored_phrases": ignored_phrases,
+        "score_breakdown": breakdown,
+        "template_strategy": template_strategy,
+    }
+    if recommended_style:
+        res["recommended_style_id"] = recommended_style
     if profile:
         res["content_profile"] = _profile_summary(profile)
-        res["canva_hints"] = _canva_hints_from(profile, reg, discovery_required=False)
+    if canva_hints:
+        res["canva_hints"] = canva_hints
+    if template_selection is not None:
+        res["template_selection"] = template_selection
+    if explicit_canva_target is not None:
+        source, selected_id, action = explicit_canva_target
+        res["resolved_template_source"] = source
+        res["resolved_canva_id"] = selected_id
+        res["resolution_source"] = "explicit_canva"
+        res["explicit_canva_action"] = action
+    if BACKLOG_STYLES and output_type == "slide":
+        res["backlog_styles"] = [
+            {"style_id": sid, "note": note, "style_file": _style_file_for(sid, packs)}
+            for sid, note in BACKLOG_STYLES.items()
+        ]
     return res
+
+
+def _explicit_canva_result(
+    request: dict[str, Any],
+    output_type: str,
+    packs: dict[str, Any],
+    bucket: dict[str, Any],
+    reg: dict[str, Any],
+    profile: dict[str, Any] | None = None,
+    *,
+    layout_style: str | None = None,
+) -> dict[str, Any] | None:
+    target = _canva_ref_target(request)
+    if target is None:
+        return None
+    source, selected_id, action = target
+
+    raw_text = _combine_request_text(request)
+    masked_text, ignored_phrases = _mask_false_friends(raw_text)
+    raw_lang = request.get("language")
+    lang = raw_lang.strip().lower() if isinstance(raw_lang, str) and raw_lang.strip() else "vi"
+
+    scored, breakdown = _score_packs(masked_text, lang, packs)
+    top_score, top_id, _top_entry = scored[0]
+    second_score = scored[1][0] if len(scored) > 1 else 0.0
+    margin = round(top_score - second_score, 2)
+    threshold = float(reg.get("confidence_threshold", 0.70))
+    min_margin = float(reg.get("min_margin", 0.15))
+
+    fallback_style = bucket.get("fallback", "standard-clean")
+    use_default = request.get("use_default") is True
+    require_style_confirmation = request.get("require_style_confirmation") is True
+
+    prompt_clear = top_score >= threshold and margin >= min_margin
+    resolved_style: str | None = None
+    priority_source: str | None = None
+    confidence = 1.0
+    margin_out = 1.0
+    decision_reason: list[str] = []
+
+    if layout_style and not require_style_confirmation and not prompt_clear:
+        layout_info = breakdown[layout_style]
+        if not layout_info["negated_triggers"] and not layout_info["matched_anti_triggers"]:
+            resolved_style = layout_style
+            priority_source = "layout"
+            confidence = max(0.85, layout_info["score"])
+            margin_out = margin
+            decision_reason = [f"Inherited layout_style_id={layout_style} (priority: layout)"]
+
+    if resolved_style is None and use_default:
+        resolved_style = fallback_style
+        priority_source = "default"
+        confidence = 0.5
+        margin_out = margin
+        decision_reason = [f"Default fallback style_id={fallback_style} (priority: default)"]
+
+    recommended_style: str | None = None
+    if resolved_style is None:
+        if prompt_clear:
+            recommended_style = top_id
+        elif (
+            layout_style
+            and layout_style in packs
+            and not breakdown[layout_style]["negated_triggers"]
+            and not breakdown[layout_style]["matched_anti_triggers"]
+        ):
+            recommended_style = layout_style
+        if recommended_style is None and tm is not None and profile is not None:
+            local_probe = tm.match_local(profile, registry=reg)
+            mapped = local_probe.get("mapped_style_id")
+            if mapped in packs and float(local_probe.get("match_score") or 0.0) >= threshold:
+                recommended_style = str(mapped)
+
+    canva_hints = _canva_hints_from(profile, reg, discovery_required=False) if profile else None
+
+    if resolved_style is not None:
+        sel = _explicit_canva_selection(
+            request,
+            target,
+            reg=reg,
+            profile=profile,
+            resolved_style=resolved_style,
+            status="SELECTED",
+            reasons=[f"Explicit Canva reference provided ({source}={selected_id})"] + decision_reason,
+        )
+        res: dict[str, Any] = {
+            "status": "ROUTED",
+            "resolved_mode": request.get("mode", "GUARD"),
+            "resolved_output": output_type,
+            "resolved_style_id": resolved_style,
+            "resolved_template_source": source,
+            "resolved_canva_id": selected_id,
+            "resolution_source": "explicit_canva",
+            "recommended_action": action,
+            "priority_source": priority_source,
+            "priority_chain": PRIORITY_CHAIN,
+            "confidence": confidence,
+            "margin": margin_out,
+            "decision_reason": [f"Explicit Canva reference: {source}={selected_id}"] + decision_reason,
+            "skill_entry": "skills/slide-slop/SKILL.md",
+            "style_file": _style_file_for(resolved_style, packs),
+            "fallback_style": fallback_style,
+            "ignored_phrases": ignored_phrases,
+            "score_breakdown": breakdown,
+            "template_strategy": "explicit_canva",
+            "template_selection": sel,
+        }
+        if profile:
+            res["content_profile"] = _profile_summary(profile)
+        if canva_hints:
+            res["canva_hints"] = canva_hints
+        return res
+
+    question_context = f"Canva template đã xác định: {source}={selected_id}"
+    ranked_candidates = _style_candidates_from_scoring(scored, packs, recommended_style=recommended_style)
+    clar_q = _style_clarification_question(
+        ranked_candidates, recommended_style=recommended_style, context=question_context
+    )
+    style_candidates_payload = [
+        {
+            "style_id": c["style_id"],
+            "source": "local_style",
+            "score": c.get("score"),
+            "description": c.get("description"),
+            "action": "local-render",
+            "recommended": bool(c.get("recommended")),
+        }
+        for c in ranked_candidates
+    ]
+    sel = _explicit_canva_selection(
+        request,
+        target,
+        reg=reg,
+        profile=profile,
+        resolved_style=None,
+        status="DISAMBIGUATE",
+        reasons=[
+            f"Explicit Canva reference provided ({source}={selected_id})",
+            "Style selection pending user confirmation (style_id=auto; never silently defaults to standard-clean)",
+        ],
+        clarification_questions=[clar_q],
+        style_candidates=style_candidates_payload,
+    )
+    return _style_disambiguation_result(
+        request=request,
+        mode=request.get("mode", "GUARD"),
+        output_type=output_type,
+        packs=packs,
+        scored=scored,
+        breakdown=breakdown,
+        top_score=top_score,
+        margin=margin,
+        fallback_style=fallback_style,
+        ignored_phrases=ignored_phrases,
+        recommended_style=recommended_style,
+        question_context=question_context,
+        template_strategy="explicit_canva",
+        profile=profile,
+        canva_hints=canva_hints,
+        template_selection=sel,
+        explicit_canva_target=target,
+    )
 
 
 def _score_packs(
@@ -916,6 +1177,8 @@ def route_request(
     layout_style, layout_err = _resolve_layout_style(request, packs)
     if layout_err is not None:
         return layout_err
+    use_default = request.get("use_default") is True
+    require_style_confirmation = request.get("require_style_confirmation") is True
 
     if "style_id" in request and request.get("style_id") is not None:
         raw_explicit = request.get("style_id")
@@ -935,9 +1198,8 @@ def route_request(
     template_source = _safe_str(tmpl_src_raw).strip().lower() if has_template_source_key else "auto"
     if template_source not in {"auto", "canva", "local"}:
         template_source = "auto"
-    has_canva_ref = bool(
-        request.get("canva_template_id") or request.get("canva_design_id") or request.get("canva_url")
-    )
+    canva_target = _canva_ref_target(request) if output_type == "slide" else None
+    has_canva_ref = canva_target is not None
     has_canva_candidates = canva_templates is not None or canva_designs is not None
     use_template_routing = bool(
         output_type == "slide"
@@ -970,27 +1232,49 @@ def route_request(
             }
             if layout_style and layout_style != style_id:
                 result["overrode_layout_style"] = layout_style
-            if use_template_routing and output_type == "slide":
+            if output_type == "slide" and (use_template_routing or canva_target is not None):
                 profile = _build_profile(request, template_source)
+                template_strategy = (
+                    "explicit_canva"
+                    if canva_target is not None
+                    else ("local" if template_source == "local" else "canva_first")
+                )
+                discovery_needed = template_source != "local" and canva_target is None
+                canva_hints = _canva_hints_from(profile or {}, reg, discovery_needed)
+                result["resolution_source"] = "explicit_style"
+                result["template_strategy"] = template_strategy
+                result["canva_hints"] = canva_hints
                 if profile:
-                    discovery_needed = template_source != "local"
-                    template_strategy = "local" if template_source == "local" else "canva_first"
-                    local_sel = tm.match_local(profile, registry=reg) if tm is not None else None
-                    result["resolution_source"] = "explicit_style"
-                    result["template_strategy"] = template_strategy
                     result["content_profile"] = _profile_summary(profile)
-                    result["canva_hints"] = _canva_hints_from(profile, reg, discovery_needed)
-                    if local_sel is not None:
-                        local_sel["strategy"] = template_strategy
-                        local_sel["selected_source"] = "local_style"
-                        local_sel["selected_id"] = style_id
-                        local_sel["selected_name"] = pack.get("description", style_id)
-                        local_sel["mapped_style_id"] = style_id
-                        local_sel["status"] = "SELECTED"
-                        local_sel["recommended_action"] = "local-render"
-                        local_sel["reasons"] = [f"Explicit style_id={style_id}"] + list(local_sel.get("reasons") or [])[:3]
-                        local_sel["canva_hints"] = result["canva_hints"]
-                        result["template_selection"] = local_sel
+                if canva_target is not None:
+                    source, selected_id, action = canva_target
+                    result["resolved_template_source"] = source
+                    result["resolved_canva_id"] = selected_id
+                    result["recommended_action"] = action
+                    result["template_selection"] = _explicit_canva_selection(
+                        request,
+                        canva_target,
+                        reg=reg,
+                        profile=profile,
+                        resolved_style=style_id,
+                        status="SELECTED",
+                        reasons=[
+                            f"Explicit Canva reference provided ({source}={selected_id})",
+                            f"Explicit style_id={style_id} (priority: user_prompt)",
+                        ],
+                    )
+                elif use_template_routing and profile and tm is not None:
+                    local_sel = tm.match_local(profile, registry=reg)
+                    local_sel["strategy"] = template_strategy
+                    local_sel["selected_source"] = "local_style"
+                    local_sel["selected_id"] = style_id
+                    local_sel["selected_name"] = pack.get("description", style_id)
+                    local_sel["mapped_style_id"] = style_id
+                    local_sel["status"] = "SELECTED"
+                    local_sel["recommended_action"] = "local-render"
+                    local_sel["reasons"] = [f"Explicit style_id={style_id}"] + list(local_sel.get("reasons") or [])[:3]
+                    local_sel["canva_hints"] = canva_hints
+                    result["template_selection"] = local_sel
             return result
 
         reason = f"style_id '{explicit}' không tồn tại cho output '{output_type}'."
@@ -1007,10 +1291,18 @@ def route_request(
             resp["did_you_mean"] = close
         return resp
 
-    # Explicit Canva reference takes precedence over auto template discovery.
-    if output_type == "slide" and has_canva_ref and tm is not None:
+    # Explicit Canva reference fixes the template only; style still follows priority/confirmation rules.
+    if output_type == "slide" and has_canva_ref:
         profile = _build_profile(request, template_source)
-        exp_canva = _explicit_canva_result(request, output_type, packs, bucket, reg, profile=profile)
+        exp_canva = _explicit_canva_result(
+            request,
+            output_type,
+            packs,
+            bucket,
+            reg,
+            profile=profile,
+            layout_style=layout_style,
+        )
         if exp_canva is not None:
             return exp_canva
 
@@ -1027,6 +1319,68 @@ def route_request(
 
     threshold = float(reg.get("confidence_threshold", 0.70))
     min_margin = float(reg.get("min_margin", 0.15))
+
+    # Explicit setup confirmation request: ask user to choose style before any render.
+    if require_style_confirmation and not use_default:
+        profile = _build_profile(request, template_source) if output_type == "slide" else None
+        prompt_clear = top_score >= threshold and margin >= min_margin
+        recommended_style: str | None = None
+        if prompt_clear:
+            recommended_style = top_id
+        elif (
+            layout_style
+            and layout_style in packs
+            and not breakdown[layout_style]["negated_triggers"]
+            and not breakdown[layout_style]["matched_anti_triggers"]
+        ):
+            recommended_style = layout_style
+        if recommended_style is None and tm is not None and profile is not None:
+            local_probe = tm.match_local(profile, registry=reg)
+            mapped = local_probe.get("mapped_style_id")
+            if mapped in packs and float(local_probe.get("match_score") or 0.0) >= threshold:
+                recommended_style = str(mapped)
+        has_template_intent = has_template_source_key or has_canva_ref or has_canva_candidates
+        discovery_needed = has_template_intent and template_source != "local" and canva_target is None
+        template_strategy = (
+            "local"
+            if (output_type != "slide" or template_source == "local" or not has_template_intent)
+            else "canva_first"
+        )
+        canva_hints = _canva_hints_from(profile, reg, discovery_needed) if profile else None
+        template_sel: dict[str, Any] | None = None
+        if output_type == "slide" and profile is not None and tm is not None:
+            local_sel = tm.match_local(profile, registry=reg)
+            local_sel["status"] = "DISAMBIGUATE"
+            local_sel["strategy"] = template_strategy
+            local_sel["selected_source"] = None
+            local_sel["selected_id"] = None
+            local_sel["selected_name"] = None
+            local_sel["mapped_style_id"] = None
+            local_sel["recommended_action"] = "disambiguate"
+            local_sel["reasons"] = list(local_sel.get("reasons") or []) + [
+                "Style selection pending user confirmation (requires_style_confirmation=true)"
+            ]
+            if canva_hints:
+                local_sel["canva_hints"] = canva_hints
+            template_sel = local_sel
+        return _style_disambiguation_result(
+            request=request,
+            mode=mode,
+            output_type=output_type,
+            packs=packs,
+            scored=scored,
+            breakdown=breakdown,
+            top_score=top_score,
+            margin=margin,
+            fallback_style=fallback_style,
+            ignored_phrases=ignored_phrases,
+            recommended_style=recommended_style,
+            question_context="Cần xác nhận style trước khi dựng slide.",
+            template_strategy=template_strategy,
+            profile=profile,
+            canva_hints=canva_hints,
+            template_selection=template_sel,
+        )
 
     if use_template_routing:
         return _template_routing_slide(
@@ -1111,29 +1465,19 @@ def route_request(
             breakdown=breakdown,
         )
 
-    candidates = [
-        {
-            "style_id": sid,
-            "score": sc,
-            "description": packs[sid]["description"],
-            "matched_triggers": info["matched_triggers"],
-        }
-        for sc, sid, info in scored[:3]
-    ]
-    return {
-        "status": "DISAMBIGUATE",
-        "resolved_mode": mode,
-        "resolved_output": output_type,
-        "priority_chain": PRIORITY_CHAIN,
-        "confidence": top_score,
-        "margin": margin,
-        "retry_required": True,
-        "question": "Yêu cầu chưa rõ phong cách — bạn chọn 1 trong các style sau rồi gọi lại router:",
-        "candidates": candidates,
-        "fallback_style": fallback_style,
-        "ignored_phrases": ignored_phrases,
-        "score_breakdown": breakdown,
-    }
+    return _style_disambiguation_result(
+        request=request,
+        mode=mode,
+        output_type=output_type,
+        packs=packs,
+        scored=scored,
+        breakdown=breakdown,
+        top_score=top_score,
+        margin=margin,
+        fallback_style=fallback_style,
+        ignored_phrases=ignored_phrases,
+        template_strategy="local",
+    )
 
 
 def _read_json_file(path: str) -> Any:
@@ -1172,6 +1516,12 @@ def main() -> None:
     parser.add_argument("--style", default="auto")
     parser.add_argument("--layout-style", dest="layout_style", default=None, help="Tier-2 style_id inherited from layout/spec.")
     parser.add_argument("--use-default", dest="use_default", action="store_true", help="Allow tier-3 default fallback after asking user.")
+    parser.add_argument(
+        "--require-style-confirmation",
+        dest="require_style_confirmation",
+        action="store_true",
+        help="Force style DISAMBIGUATE when style_id=auto (ask user to confirm setup before rendering).",
+    )
     parser.add_argument("--hint", default="")
     parser.add_argument("--audience", default="")
     parser.add_argument("--brief", default="")
@@ -1212,6 +1562,8 @@ def main() -> None:
                 request["layout_style_id"] = args.layout_style
             if args.use_default:
                 request["use_default"] = True
+            if args.require_style_confirmation:
+                request["require_style_confirmation"] = True
             if args.output_format is not None:
                 request["output_format"] = args.output_format
             if args.evidence_dir:
